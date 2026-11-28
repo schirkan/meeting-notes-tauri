@@ -216,23 +216,6 @@ export function normalizeUserSettings(input: UserSettingsInput | null | undefine
   }
 }
 
-export interface UserSettingsValidation {
-  valid: boolean
-  warnings: string[]
-}
-
-export function validateUserSettings(settings: UserSettings): UserSettingsValidation {
-  const warnings: string[] = []
-
-  if (!isValidBcp47Language(settings.language)) {
-    warnings.push(
-      `Invalid language code "${settings.language}" (expected BCP-47, e.g. "de-DE"). Falling back to "${DEFAULT_USER_SETTINGS.language}" `
-    )
-  }
-
-  return { valid: warnings.length === 0, warnings }
-}
-
 export function isAzureSpeechModel(value: unknown): value is AzureSpeechModel {
   return value === 'standard' || value === 'mai-transcribe-2-streaming'
 }
@@ -243,25 +226,21 @@ export function hasAzureConnectionFields(config: Pick<AzureConfig, 'model' | 'en
     config.region.trim().length > 0 && config.speechKey.trim().length > 0
 }
 
+/** Prueft einen Proxy, wie er in der Konfigurationsdatei steht. */
+export function isValidProxy(proxy: Partial<AzureProxyConfig> | null | undefined): boolean {
+  if (proxy == null) return true
+  if (typeof proxy !== 'object') return false
+  return typeof proxy.host === 'string' && proxy.host.trim().length > 0 &&
+    typeof proxy.port === 'number' && Number.isInteger(proxy.port) && proxy.port > 0 && proxy.port <= 65535 &&
+    (proxy.username === undefined || typeof proxy.username === 'string') &&
+    (proxy.password === undefined || typeof proxy.password === 'string')
+}
+
+/** Prueft eine untypisierte Azure-Konfiguration gegen den Vertrag. */
 export function validateAzureConfig(input: unknown): input is AzureConfig {
   if (!input || typeof input !== 'object') return false
   const candidate = input as Partial<AzureConfig>
-
-  const hasRequiredStrings =
-    typeof candidate.endpoint === 'string' && typeof candidate.region === 'string' &&
-    typeof candidate.speechKey === 'string' && hasAzureConnectionFields(candidate as AzureConfig)
-
-  const hasValidProxy = (() => {
-    if (candidate.proxy == null) return true
-    if (typeof candidate.proxy !== 'object') return false
-
-    const proxy = candidate.proxy as Partial<AzureProxyConfig>
-
-    return typeof proxy.host === 'string' && proxy.host.length > 0 &&
-      typeof proxy.port === 'number' && Number.isInteger(proxy.port) && proxy.port > 0 && proxy.port <= 65535 &&
-      (proxy.username === undefined || typeof proxy.username === 'string') &&
-      (proxy.password === undefined || typeof proxy.password === 'string')
-  })()
-
-  return hasRequiredStrings && typeof candidate.interimResults === 'boolean' && hasValidProxy
+  return typeof candidate.endpoint === 'string' && typeof candidate.region === 'string' &&
+    typeof candidate.speechKey === 'string' && typeof candidate.interimResults === 'boolean' &&
+    hasAzureConnectionFields(candidate as AzureConfig) && isValidProxy(candidate.proxy)
 }

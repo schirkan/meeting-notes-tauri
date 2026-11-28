@@ -34,7 +34,7 @@ pub enum StepStatus {
     Error,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConnectivityResult {
     pub probe_url: String,

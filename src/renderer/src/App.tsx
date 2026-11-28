@@ -105,10 +105,11 @@ export function App() {
   const showSpeakers = canShowSpeakers && speakersOpen
   const busy = isLoadingInitialData || isStarting || status.running || batchAction !== null
   const idle = !isLoadingInitialData && !isStarting && !status.running
-  const controlsDisabled = batchAction !== null || isSavingSettings
+  const batchBusy = batchAction !== null
+  const controlsDisabled = batchBusy || isSavingSettings
   const startDisabled = isLoadingInitialData || !isConfigReady || controlsDisabled || settingsSaveFailed
   const showConnectionTest = draftFeatures.mode === 'live' && draftModel !== 'unsupported'
-  const audioPanel = <AudioPanel statusRunning={batchAction !== null} batch={batch} settings={settings} devices={devices} setSettings={setIdleSettings}
+  const audioPanel = <AudioPanel statusRunning={batchBusy} batch={batch} settings={settings} devices={devices} setSettings={setIdleSettings}
     selectDevices={savedFeatures.selectDevices} speakerLoopback={savedFeatures.speakerLoopback} />
 
   return (
@@ -131,8 +132,8 @@ export function App() {
           settingsDisabled={controlsDisabled}
           pauseSupported={savedFeatures.pause}
           navigation={idle && segments.length > 0 ? <nav className="home-navigation" aria-label="View">
-            <button type="button" aria-pressed={home} disabled={batchAction !== null} onClick={() => setShowHome(true)}>Home</button>
-            <button type="button" aria-pressed={!home} disabled={batchAction !== null} onClick={() => setShowHome(false)}>Transcript</button>
+            <button type="button" aria-pressed={home} disabled={batchBusy} onClick={() => setShowHome(true)}>Home</button>
+            <button type="button" aria-pressed={!home} disabled={batchBusy} onClick={() => setShowHome(false)}>Transcript</button>
           </nav> : null}
           canCopyTranscript={finalCount > 0}
           canResetTranscript={!busy && segments.length > 0}
@@ -159,7 +160,7 @@ export function App() {
         {home ? <div className="home-scroll"><div className="home-layout">
           <section className="home-workflow" aria-labelledby="record-workflow-heading">
             <header><h2 id="record-workflow-heading">Record a meeting</h2><p className="meta">Capture your microphone, speaker audio, or both.</p></header>
-            <fieldset className="home-mode" aria-label="Transcription mode" disabled={batchAction !== null}>
+            <fieldset className="home-mode" aria-label="Transcription mode" disabled={batchBusy}>
               <label title="See the transcript as the meeting happens.">
                 <input type="radio" name="meeting-mode" checked={settings.transcription.mode !== 'unsupported' && !batch}
                   onChange={() => setIdleSettings((previous) => ({ ...previous, transcription: { ...previous.transcription, mode: undefined } }))} /><span>Transcribe live</span>

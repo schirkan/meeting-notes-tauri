@@ -190,11 +190,22 @@ pub async fn diagnose_speech<R: Runtime>(
 }
 
 fn parse_speech_result(line: &[u8]) -> Option<SpeechConnectivityResult> {
+    serde_json::from_value(event_payload(line, "speech_connectivity")?).ok()
+}
+
+/// The payload of a JSON-Lines event with the given type.
+pub fn event_payload(line: &[u8], event_type: &str) -> Option<serde_json::Value> {
     let event: serde_json::Value = serde_json::from_slice(line).ok()?;
-    if event.get("type")?.as_str()? != "speech_connectivity" {
+    if event.get("type")?.as_str()? != event_type {
         return None;
     }
-    serde_json::from_value(event.get("payload")?.clone()).ok()
+    event.get("payload").cloned()
+}
+
+/// The first event of the given type in a captured JSON-Lines output.
+pub fn find_event_payload(text: &str, event_type: &str) -> Option<serde_json::Value> {
+    text.lines()
+        .find_map(|line| event_payload(line.as_bytes(), event_type))
 }
 
 #[cfg(test)]

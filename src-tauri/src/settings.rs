@@ -870,12 +870,6 @@ mod config_tests {
         assert!(without_auto_start.auto_start.processes.is_empty());
     }
 
-    fn markdown_export_defaults_to_the_application_directory() {
-        let dir = Path::new(r"D:\Portable\Meeting Notes");
-        let settings = MarkdownExportSettings::default();
-        assert_eq!(markdown_export_dir(dir, &settings), dir);
-    }
-
     #[test]
     fn markdown_export_path_is_optional_and_relative_paths_resolve_against_the_app_dir() {
         let dir = Path::new(r"D:\Portable\Meeting Notes");

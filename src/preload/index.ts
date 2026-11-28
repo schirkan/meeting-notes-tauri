@@ -13,6 +13,7 @@ import { open } from '@tauri-apps/plugin-dialog'
 import {
   TAURI_COMMANDS,
   TAURI_EVENTS,
+  type ConnectivityResultEvent,
   type SidecarCrashedPayload
 } from '@shared/tauri-contract'
 import type {
@@ -25,20 +26,8 @@ import type {
   TranscriptSegment,
   TranscriptStatus
 } from '@shared/transcript-contract'
-import type { AzureConfig, AppConfigState, UserSettings } from '@shared/config-contract'
+import type { AppConfigState, UserSettings } from '@shared/config-contract'
 import { buildTranscriptMarkdown } from '@shared/transcript-markdown'
-
-export type ConnectivityResult = {
-  probeUrl: string
-  reachable: boolean
-  httpsReachable?: boolean
-  speechReachable: boolean
-  httpStatus?: number
-  httpStatusText?: string
-  latencyMs: number
-  error?: string
-  steps: Array<{ step: string; status: 'ok' | 'warn' | 'error'; detail: string }>
-}
 
 // ---- Clipboard copy (renderer-side) -------------------------------------
 //
@@ -95,7 +84,7 @@ const api: TranscriptApi = {
   onQuitExport: (cb) => subscribe<string>(TAURI_EVENTS.quitExport, cb),
   completeQuitExport: (requestId, error) => invoke<void>(TAURI_COMMANDS.completeQuitExport, { requestId, error }),
   selectTranscriptDirectory: () => open({ directory: true, multiple: false, title: 'Choose save folder' }),
-  testAzureConnectivity: (payload) => invoke<ConnectivityResult>(TAURI_COMMANDS.testAzureConnectivity, { payload }),
+  testAzureConnectivity: (payload) => invoke<ConnectivityResultEvent>(TAURI_COMMANDS.testAzureConnectivity, { payload }),
   copyTranscript: copyTranscriptToClipboard,
   onSegment: (cb) => subscribe<TranscriptSegment>(TAURI_EVENTS.segment, cb),
   onError: (cb) => subscribe<TranscriptError>(TAURI_EVENTS.error, cb),

@@ -1,4 +1,4 @@
-import { hasAzureConnectionFields, isAzureSpeechModel, type AzureConfig, type AzureSpeechModel } from '../../shared/config-contract.js'
+import { hasAzureConnectionFields, isAzureSpeechModel, isValidProxy, type AzureConfig, type AzureSpeechModel } from '../../shared/config-contract.js'
 
 export type ConfigDraft = {
   model: AzureSpeechModel
@@ -77,14 +77,8 @@ export function draftToConfig(draft: ConfigDraft, { allowIncomplete = false, all
   }
 }
 
-export function isConfigComplete(config: AzureConfig | null, requireEndpoint = false): boolean {
-  if (!config || !hasAzureConnectionFields(config) || (requireEndpoint && !config.endpoint.trim())) return false
-
-  if (!config.proxy) {
-    return true
-  }
-
-  return config.proxy.host.trim().length > 0 && Number.isInteger(config.proxy.port) && config.proxy.port > 0 && config.proxy.port <= 65535
+export function isConfigComplete(config: AzureConfig | null): boolean {
+  return !!config && hasAzureConnectionFields(config) && isValidProxy(config.proxy)
 }
 
 export function isBatchSpeechEndpoint(endpoint: string, model: AzureSpeechModel): boolean {

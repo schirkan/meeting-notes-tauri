@@ -1,5 +1,4 @@
 const paths = {
-  wave: 'M3 10v4M7 6v12M12 3v18M17 6v12M21 10v4',
   pause: 'M8 5v14M16 5v14',
   play: 'M8 5l11 7-11 7z',
   stop: 'M6 6h12v12H6z',
@@ -13,7 +12,6 @@ const paths = {
   terminal: 'M4 4h16v16H4zM7 8l3 3-3 3M13 15h4',
   mic: 'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8',
   speaker: 'M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14',
-  flag: 'M5 22V3M5 3c5-4 9 4 14 0v10c-5 4-9-4-14 0',
   close: 'M6 6l12 12M18 6L6 18',
   info: 'M12 11v6M12 7v1M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0'
 } as const

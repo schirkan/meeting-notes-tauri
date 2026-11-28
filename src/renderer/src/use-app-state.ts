@@ -1,13 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { DEFAULT_USER_SETTINGS, fileTranscriptionDefaults, isAzureSpeechModel, normalizeUserSettings, type AppConfigState, type AzureConfig, type FileTranscriptionSettings, type SpeechModel, type UserSettings } from '@shared/config-contract'
 import { BATCH_MODELS, meetingSpeechFeatures } from '@shared/speech-models'
-import type { BatchAudioSource, MeetingDetected } from '@shared/transcript-contract'
+import type { BatchAudioSource } from '@shared/transcript-contract'
 import { buildTranscriptMarkdown } from '@shared/transcript-markdown'
 import {
   formatSpeakerIdentity,
   formatTranscriptSource,
   hasIdentifiedSpeaker,
-  getSpeakerClassForIdentity,
   getSpeakerIdentity
 } from './speaker-utils'
 import {
@@ -98,6 +97,8 @@ export function useAppState(aboutOpen: boolean) {
   const [debugLog, setDebugLog] = useState<DebugLogEntry[]>([])
   const [settingsHint, setSettingsHint] = useState<string | null>(null)
   const [toast, setToast] = useState<ToastState | null>(null)
+  const showError = (message: string) => setToast({ message, variant: 'error', persistent: true })
+  const showInfo = (message: string) => setToast({ message, variant: 'info', persistent: false })
   const [settingsDialogOpen, setSettingsDialogOpen] = useState(false)
   const [connectivityDialogOpen, setConnectivityDialogOpen] = useState(false)
   const [debugOpen, setDebugOpen] = useState(false)
@@ -113,7 +114,6 @@ export function useAppState(aboutOpen: boolean) {
   const nativeStartRef = useRef<{ events: (TranscriptStatus | TranscriptSegment)[] } | null>(null)
   const webSpeechRef = useRef<WebSpeechSession | null>(null)
   const segmentReceiverRef = useRef<(segment: TranscriptSegment) => void>(() => {})
-  const [meetingDetected, setMeetingDetected] = useState<MeetingDetected | null>(null)
   const [configState, setConfigState] = useState<AppConfigState | null>(null)
   const [configDraft, setConfigDraft] = useState<ConfigDraft>(() => toConfigDraft(null))
   const [speakerAliases, setSpeakerAliases] = useState<Record<string, string>>({})
@@ -128,14 +128,16 @@ export function useAppState(aboutOpen: boolean) {
   const [silenceCountdown, setSilenceCountdown] = useState<number | null>(null)
   const showStartPage = !isLoadingInitialData && !isStarting && !status.running && (segments.length === 0 || showHome)
 
-  const clearTranscript = () => {
+  const resetTranscriptView = (segments: TranscriptSegment[], startedAt?: string) => {
     setShowHome(false)
-    setSegments([])
-    setBatchTranscriptStart(undefined)
+    setSegments(segments)
+    setBatchTranscriptStart(startedAt)
     setSpeakerAliases({})
     autoScrollEnabledRef.current = true
     setAutoScrollEnabled(true)
   }
+
+  const clearTranscript = () => resetTranscriptView([])
 
   const observeRecordingStart = (nextStatus: TranscriptStatus, resetTranscript = true) => {
     const startedAt = nextStatus.startedAt
@@ -157,7 +159,7 @@ export function useAppState(aboutOpen: boolean) {
     lastCompletedRecordingRef.current = key
     setBatchAudioSlots(slotsFromRecording(recording))
     setShowHome(true)
-    setToast({ message: 'Recording ready. Choose a model to transcribe the saved WAVs.', variant: 'info', persistent: false })
+    showInfo('Recording ready. Choose a model to transcribe the saved WAVs.')
   }
 
   const applyStatus = (nextStatus: TranscriptStatus) => {
@@ -177,7 +179,7 @@ export function useAppState(aboutOpen: boolean) {
     try {
       await window.transcriptApi.toggleDevtools()
     } catch (error) {
-      setToast({ message: errorDetail(error, 'Developer tools could not be toggled.'), variant: 'error', persistent: true })
+      showError(errorDetail(error, 'Developer tools could not be toggled.'))
     }
   }
 
@@ -185,7 +187,7 @@ export function useAppState(aboutOpen: boolean) {
     try {
       await window.transcriptApi.openRepository()
     } catch (error) {
-      setToast({ message: errorDetail(error, 'The repository could not be opened.'), variant: 'error', persistent: true })
+      showError(errorDetail(error, 'The repository could not be opened.'))
     }
   }
 
@@ -204,11 +206,7 @@ export function useAppState(aboutOpen: boolean) {
 
     if (!transcriptApi) {
       setRuntimeIssue('The IPC bridge is not available. Check the preload or the dev start.')
-      setToast({
-        message: 'The IPC bridge is not available. Check the preload or the dev start.',
-        variant: 'error',
-        persistent: true
-      })
+      showError('The IPC bridge is not available. Check the preload or the dev start.')
       return
     }
 
@@ -233,24 +231,14 @@ export function useAppState(aboutOpen: boolean) {
         const transcription = normalizeUserSettings(nextSettings).transcription
         const { model } = meetingSpeechFeatures(transcription, nextConfig.config?.model)
         if (transcription.mode !== 'batch' && (model === 'unsupported' || (!transcription.provider && (!nextConfig.exists || !isConfigComplete(nextConfig.config))))) {
-          setToast({
-            message: model === 'unsupported' ? 'The saved transcription model is unsupported. Choose another on the start page.'
-              : model === 'standard' && !nextConfig.config?.endpoint.trim() ? 'The Azure Speech endpoint is missing. Configure it in Settings or choose another model.'
-              : 'Azure configuration is missing or incomplete. Configure it in Settings or choose another model.',
-            variant: 'error',
-            persistent: true
-          })
+          showError(model === 'unsupported' ? 'The saved transcription model is unsupported. Choose another on the start page.' : model === 'standard' && !nextConfig.config?.endpoint.trim() ? 'The Azure Speech endpoint is missing. Configure it in Settings or choose another model.' : 'Azure configuration is missing or incomplete. Configure it in Settings or choose another model.')
         }
       })
       .catch(async () => {
         const nextSettings = await settingsLoad.catch(() => null)
         const transcription = normalizeUserSettings(nextSettings).transcription
         if (disposed || transcription.provider || transcription.mode === 'batch') return
-        setToast({
-          message: 'The Azure configuration could not be loaded. Please check it in the settings and save.',
-          variant: 'error',
-          persistent: true
-        })
+        showError('The Azure configuration could not be loaded. Please check it in the settings and save.')
       })
 
     void Promise.all([
@@ -271,9 +259,9 @@ export function useAppState(aboutOpen: boolean) {
       })
       .catch((error) => {
         if (disposed) return
-        const message = error instanceof Error ? error.message : 'The initial data could not be loaded.'
+        const message = errorDetail(error, 'The initial data could not be loaded.')
         setRuntimeIssue(message)
-        setToast({ message, variant: 'error', persistent: true })
+        showError(message)
       })
       .finally(() => {
         if (!disposed) setIsLoadingInitialData(false)
@@ -327,11 +315,7 @@ export function useAppState(aboutOpen: boolean) {
 
     const unsubError = transcriptApi.onError((error) => {
       setLastError(error)
-      setToast({
-        message: `${error.code}: ${error.message}`,
-        variant: 'error',
-        persistent: true
-      })
+      showError(`${error.code}: ${error.message}`)
     })
 
     const unsubAudioActivity = transcriptApi.onAudioActivity((startedAt) => {
@@ -375,13 +359,7 @@ export function useAppState(aboutOpen: boolean) {
         nativeStartRef.current = null
         replayNativeStartEvents(pending.events)
       }
-      setMeetingDetected(detected)
-      setToast({
-        message:
-          `Meeting detected (${detected.processName}). ${settingsRef.current.transcription.mode === 'batch' ? 'Local recording' : 'Transcription'} starts automatically.`,
-        variant: 'info',
-        persistent: false
-      })
+      showInfo(`Meeting detected (${detected.processName}). ${settingsRef.current.transcription.mode === 'batch' ? 'Local recording' : 'Transcription'} starts automatically.`)
     })
 
     // T-300: Ein abgestuerzter Sidecar muss fuer den Nutzer sichtbar sein.
@@ -393,13 +371,7 @@ export function useAppState(aboutOpen: boolean) {
       const pending = nativeStartRef.current
       if (pending) pending.events.push({ running: false, paused: false })
       else setStatus((prev) => ({ ...prev, running: false, paused: false }))
-      setToast({
-        message:
-          `Sidecar crashed (exit code ${payload.exitCode ?? 'unknown'}). ` +
-          'The transcription must be restarted.',
-        variant: 'error',
-        persistent: true
-      })
+      showError(`Sidecar crashed (exit code ${payload.exitCode ?? 'unknown'}). ` + 'The transcription must be restarted.')
     })
 
     return () => {
@@ -522,7 +494,6 @@ export function useAppState(aboutOpen: boolean) {
   }, [isConfigReady, isStarting, savedMode, status.paused, status.running])
 
   const finalCount = segments.filter((segment) => segment.state === 'final').length
-  const latestSegment = segments.at(-1) ?? null
 
   // Bekannte Sprecher als sessionsichere Identitaeten. Zwei Sitzungen
   // koennen dieselbe SDK-ID vergeben — die Identitaet trennt sie.
@@ -635,7 +606,7 @@ export function useAppState(aboutOpen: boolean) {
             if (error) {
               addWebSpeechLog('error', error)
               setLastError({ code: 'WEB_SPEECH_ENDED', message: error })
-              setToast({ message: error, variant: 'error', persistent: true })
+              showError(error)
             }
           },
         })
@@ -658,7 +629,7 @@ export function useAppState(aboutOpen: boolean) {
       }
       webStarted = true
       pendingSegments.forEach(segmentReceiverRef.current)
-      setToast({ message: mode === 'batch' ? 'Recording audio locally.' : 'New transcript started.', variant: 'info', persistent: false })
+      showInfo(mode === 'batch' ? 'Recording audio locally.' : 'New transcript started.')
     } catch (error) {
       if (web) {
         web.abort()
@@ -668,7 +639,7 @@ export function useAppState(aboutOpen: boolean) {
       }
       const message = errorDetail(error, 'Start failed.')
       setLastError({ code: 'UI_START_FAILED', message })
-      setToast({ message: `UI_START_FAILED: ${message}`, variant: 'error', persistent: true })
+      showError(`UI_START_FAILED: ${message}`)
     } finally {
       nativeStartRef.current = null
       startPendingRef.current = false
@@ -693,7 +664,7 @@ export function useAppState(aboutOpen: boolean) {
     } catch (error) {
       const message = errorDetail(error, 'Stop failed.')
       setLastError({ code: 'UI_STOP_FAILED', message })
-      setToast({ message: `UI_STOP_FAILED: ${message}`, variant: 'error', persistent: true })
+      showError(`UI_STOP_FAILED: ${message}`)
     }
   }
 
@@ -705,9 +676,9 @@ export function useAppState(aboutOpen: boolean) {
       setNow(Date.now())
       if (savedModel !== 'windows-sapi') setStatus(next)
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Pause failed.'
+      const message = errorDetail(error, 'Pause failed.')
       setLastError({ code: 'UI_PAUSE_FAILED', message })
-      setToast({ message: `UI_PAUSE_FAILED: ${message}`, variant: 'error', persistent: true })
+      showError(`UI_PAUSE_FAILED: ${message}`)
     }
   }
 
@@ -717,9 +688,9 @@ export function useAppState(aboutOpen: boolean) {
       setNow(Date.now())
       if (savedModel !== 'windows-sapi') setStatus(next)
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Resume failed.'
+      const message = errorDetail(error, 'Resume failed.')
       setLastError({ code: 'UI_RESUME_FAILED', message })
-      setToast({ message: `UI_RESUME_FAILED: ${message}`, variant: 'error', persistent: true })
+      showError(`UI_RESUME_FAILED: ${message}`)
     }
   }
 
@@ -767,7 +738,7 @@ export function useAppState(aboutOpen: boolean) {
           tick()
         }, (error) => {
           if (disposed || audioActivityRef.current !== activity) return
-          setToast({ message: errorDetail(error, 'Could not show the silence warning.'), variant: 'error', persistent: true })
+          showError(errorDetail(error, 'Could not show the silence warning.'))
           audioActivityRef.current = { startedAt, at: performance.now() }
           defer()
         })
@@ -819,7 +790,7 @@ export function useAppState(aboutOpen: boolean) {
     try {
       await window.transcriptApi.reset()
     } catch (error) {
-      setToast({ message: errorDetail(error, 'The transcript could not be reset.'), variant: 'error', persistent: true })
+      showError(errorDetail(error, 'The transcript could not be reset.'))
       return
     }
     // A new recording may have started (and even stopped) while IPC was pending.
@@ -866,7 +837,7 @@ export function useAppState(aboutOpen: boolean) {
           setSettingsSaveFailed(true)
         }
         setSettingsHint(message)
-        setToast({ message, variant: 'error', persistent: true })
+        showError(message)
       } finally {
         if (revision === settingsSaveRevisionRef.current) setIsSavingSettings(false)
       }
@@ -921,7 +892,7 @@ export function useAppState(aboutOpen: boolean) {
           const message = errorDetail(error, 'The Azure configuration could not be saved.')
           setIsSavingSettings(false)
           setSettingsHint(message)
-          setToast({ message, variant: 'error', persistent: true })
+          showError(message)
           return
         }
       }
@@ -955,12 +926,12 @@ export function useAppState(aboutOpen: boolean) {
       if (errors.length > 0) {
         const message = errors.join(' ')
         setSettingsHint(message)
-        setToast({ message, variant: 'error', persistent: true })
+        showError(message)
         return
       }
 
       setSettingsDialogOpen(false)
-      setToast({ message: 'Settings saved.', variant: 'info', persistent: false })
+      showInfo('Settings saved.')
     })
     settingsSaveQueueRef.current = save
     await save
@@ -981,7 +952,7 @@ export function useAppState(aboutOpen: boolean) {
       }))
     } catch (error) {
       const message = errorDetail(error, 'The save folder could not be selected.')
-      setToast({ message, variant: 'error', persistent: true })
+      showError(message)
     } finally {
       setIsChoosingDirectory(false)
     }
@@ -1067,10 +1038,10 @@ export function useAppState(aboutOpen: boolean) {
   const onCopyTranscript = async () => {
     try {
       await window.transcriptApi.copyTranscript(labeledSegments, batchTranscriptStart)
-      setToast({ message: 'The final transcript was copied to the clipboard.', variant: 'info', persistent: false })
+      showInfo('The final transcript was copied to the clipboard.')
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Copy failed.'
-      setToast({ message, variant: 'error', persistent: true })
+      const message = errorDetail(error, 'Copy failed.')
+      showError(message)
     }
   }
 
@@ -1081,9 +1052,9 @@ export function useAppState(aboutOpen: boolean) {
     ].join('\t'))
     try {
       await navigator.clipboard.writeText(['Time\tSource\tLevel\tMessage', ...rows].join('\n'))
-      setToast({ message: 'Debug log copied to the clipboard.', variant: 'info', persistent: false })
+      showInfo('Debug log copied to the clipboard.')
     } catch {
-      setToast({ message: 'The debug log could not be copied to the clipboard.', variant: 'error', persistent: true })
+      showError('The debug log could not be copied to the clipboard.')
     }
   }
 
@@ -1091,10 +1062,10 @@ export function useAppState(aboutOpen: boolean) {
     try {
       const result = await window.transcriptApi.clearDebugLog()
       setDebugLog([])
-      setToast({ message: `Debug log cleared (${result.cleared} entries).`, variant: 'info', persistent: false })
+      showInfo(`Debug log cleared (${result.cleared} entries).`)
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'The debug log could not be cleared.'
-      setToast({ message, variant: 'error', persistent: true })
+      const message = errorDetail(error, 'The debug log could not be cleared.')
+      showError(message)
     }
   }
 
@@ -1146,7 +1117,7 @@ export function useAppState(aboutOpen: boolean) {
       await persistTranscript(segmentsToExport, { background, startedAt })
     } catch (error) {
       const message = errorDetail(error, 'The transcript could not be saved.')
-      setToast({ message, variant: 'error', persistent: true })
+      showError(message)
     }
   }
 
@@ -1164,7 +1135,7 @@ export function useAppState(aboutOpen: boolean) {
       if (recordingGenerationRef.current !== generation) throw new Error('A recording started while selecting audio. Choose the WAV again when idle.')
       setBatchAudioSlots((previous) => ({ ...previous, [source]: { path, startedAt: startedAt ?? '', estimated } }))
     } catch (error) {
-      setToast({ message: errorDetail(error, 'The audio file could not be selected.'), variant: 'error', persistent: true })
+      showError(errorDetail(error, 'The audio file could not be selected.'))
     } finally {
       batchPendingRef.current = false
       setBatchAction(null)
@@ -1189,14 +1160,14 @@ export function useAppState(aboutOpen: boolean) {
       const entry: DebugLogEntry = { id: crypto.randomUUID(), timestampIso: new Date().toISOString(),
         source: 'ipc', level: 'error', message }
       setDebugLog((previous) => [entry, ...previous].slice(0, 300))
-      setToast({ message, variant: 'error', persistent: true })
+      showError(message)
     }
     let tracks
     try {
       tracks = batchTracks(batchAudioSlots)
       if (tracks.length === 2 && tracks[0].path === tracks[1].path) throw new Error('Choose a different WAV for each audio source.')
     } catch (error) {
-      setToast({ message: errorDetail(error, 'Check the selected audio.'), variant: 'error', persistent: true })
+      showError(errorDetail(error, 'Check the selected audio.'))
       return
     }
     if (!tracks.length) return
@@ -1238,10 +1209,10 @@ export function useAppState(aboutOpen: boolean) {
         const labels = defaultSpeakerLabels(identifiedSpeakers(finals))
         await saveTranscriptWithToast(labelSegments(finals, (identity) => labels[identity]), false, startedAt)
       } else {
-        setToast({ message: 'Batch transcript ready.', variant: 'info', persistent: false })
+        showInfo('Batch transcript ready.')
       }
     } catch (error) {
-      setToast({ message: errorDetail(error, 'The selected audio could not be transcribed.'), variant: 'error', persistent: true })
+      showError(errorDetail(error, 'The selected audio could not be transcribed.'))
     } finally {
       batchPendingRef.current = false
       setBatchAction(null)
@@ -1330,7 +1301,7 @@ export function useAppState(aboutOpen: boolean) {
       try {
         await window.transcriptApi.completeQuitExport(quitExportRequest, error)
       } catch (cause) {
-        setToast({ message: errorDetail(cause, 'The quit export could not be acknowledged.'), variant: 'error', persistent: true })
+        showError(errorDetail(cause, 'The quit export could not be acknowledged.'))
       } finally {
         setQuitExportRequest((current) => current === quitExportRequest ? null : current)
       }
@@ -1369,7 +1340,6 @@ export function useAppState(aboutOpen: boolean) {
     onTranscribeBatchAudio,
     knownSpeakers,
     lastError,
-    latestSegment,
     onCopyTranscript,
     onExportTranscript: () => saveTranscriptWithToast(labeledSegments, false, batchTranscriptStart),
     autoScrollEnabled,

@@ -40,20 +40,29 @@ pub fn open_repository(app: AppHandle) -> Result<(), String> {
         .map_err(|error| format!("The repository could not be opened: {error}"))
 }
 
+/// Geraeteinfo des Renderers (camelCase). Die Aliase erlauben
+/// zusaetzlich das PascalCase-Payload des Sidecars.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeviceInfo {
+    #[serde(alias = "Id")]
     pub id: String,
+    #[serde(alias = "Name")]
     pub name: String,
+    #[serde(alias = "Flow")]
     pub flow: String,
+    #[serde(alias = "IsDefault")]
     pub is_default: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeviceSnapshot {
+    #[serde(alias = "Inputs")]
     pub inputs: Vec<DeviceInfo>,
+    #[serde(alias = "Outputs")]
     pub outputs: Vec<DeviceInfo>,
+    #[serde(alias = "FetchedAtIso")]
     pub fetched_at_iso: String,
 }
 
@@ -776,27 +785,11 @@ pub async fn get_devices(app: AppHandle) -> Result<DeviceSnapshot, String> {
             return Ok(None);
         }
 
-        // Parse: die Sidecar-Ausgabe ist genau eine JSON-Lines-Zeile
-        // {"type":"device_list","payload":{...}}. Wir scannen alle
-        // Zeilen und nehmen die erste mit type=="device_list".
-        for line in out.lines() {
-            if line.trim().is_empty() { continue; }
-            if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(line) {
-                let ty = parsed.get("type").and_then(|v| v.as_str()).unwrap_or("");
-                if ty == "device_list" {
-                    if let Some(payload) = parsed.get("payload") {
-                        if let Ok(snap) = serde_json::from_value::<SidecarDeviceSnapshot>(payload.clone()) {
-                            return Ok(Some(DeviceSnapshot {
-                                inputs: snap.inputs.into_iter().map(DeviceInfo::from).collect(),
-                                outputs: snap.outputs.into_iter().map(DeviceInfo::from).collect(),
-                                fetched_at_iso: snap.fetched_at_iso,
-                            }));
-                        }
-                    }
-                }
-            }
-        }
-        Ok(None)
+        // Die Sidecar-Ausgabe ist genau eine JSON-Lines-Zeile
+        // {"type":"device_list","payload":{...}}.
+        let snap = sidecar::find_event_payload(&out, "device_list")
+            .and_then(|payload| serde_json::from_value::<DeviceSnapshot>(payload).ok());
+        Ok(snap)
     })
     .await
     .map_err(|e| format!("Device listing task: {e}"))?;
@@ -839,36 +832,6 @@ pub async fn get_devices(app: AppHandle) -> Result<DeviceSnapshot, String> {
     }
 }
 
-/// Hilfsstruktur, die dem vom Sidecar emittierten PascalCase-Snapshot
-/// entspricht (`DeviceSnapshot` in `sidecar/DeviceResolver.cs`).
-#[derive(Debug, serde::Deserialize)]
-#[serde(rename_all = "PascalCase")]
-struct SidecarDeviceSnapshot {
-    inputs: Vec<SidecarDeviceInfo>,
-    outputs: Vec<SidecarDeviceInfo>,
-    fetched_at_iso: String,
-}
-
-#[derive(Debug, serde::Deserialize)]
-#[serde(rename_all = "PascalCase")]
-struct SidecarDeviceInfo {
-    id: String,
-    name: String,
-    flow: String,
-    is_default: bool,
-}
-
-impl From<SidecarDeviceInfo> for DeviceInfo {
-    fn from(value: SidecarDeviceInfo) -> Self {
-        DeviceInfo {
-            id: value.id,
-            name: value.name,
-            flow: value.flow,
-            is_default: value.is_default,
-        }
-    }
-}
-
 #[cfg(test)]
 mod device_deser_tests {
     use super::*;
@@ -898,7 +861,7 @@ mod device_deser_tests {
 
         let parsed: serde_json::Value = serde_json::from_str(line).expect("outer json");
         let payload = parsed.get("payload").expect("payload field");
-        let snap: SidecarDeviceSnapshot = serde_json::from_value(payload.clone())
+        let snap: DeviceSnapshot = serde_json::from_value(payload.clone())
             .expect("PascalCase deserialization must succeed");
 
         assert_eq!(snap.inputs.len(), 1);
@@ -1073,19 +1036,12 @@ pub async fn test_azure_connectivity(
                 connectivity::diagnose(&config.endpoint, &config.speech_key, &language, config.proxy.as_ref()).await
             } else {
                 connectivity::ConnectivityResult {
-                    probe_url: String::new(),
-                    reachable: false,
-                    https_reachable: None,
-                    speech_reachable: false,
-                    http_status: None,
-                    http_status_text: None,
-                    latency_ms: 0,
-                    error: None,
                     steps: vec![connectivity::Step {
                         step: "speech-model".into(),
                         status: connectivity::StepStatus::Ok,
                         detail: "MAI Transcribe uses the regional Speech SDK connection. The Standard HTTPS endpoint is not tested.".into(),
                     }],
+                    ..Default::default()
                 }
             }
         },
@@ -1131,18 +1087,17 @@ async fn test_sapi_readiness(app: &AppHandle, language: &str) -> Result<connecti
     let output = tokio::time::timeout(std::time::Duration::from_secs(12), command.output()).await
         .map_err(|_| format!("{label} did not report availability within 12 seconds."))?
         .map_err(|e| format!("The {label} check could not start: {e}"))?;
-    let payload = String::from_utf8_lossy(&output.stdout).lines().find_map(|line| {
-        let event: serde_json::Value = serde_json::from_str(line).ok()?;
-        (event.get("type")?.as_str()? == "sapi_probe").then(|| event.get("payload").cloned()).flatten()
-    }).ok_or_else(|| format!("{label} did not report availability."))?;
+    let payload = sidecar::find_event_payload(&String::from_utf8_lossy(&output.stdout), "sapi_probe")
+        .ok_or_else(|| format!("{label} did not report availability."))?;
     let ready = payload.get("ready").and_then(|v| v.as_bool()) == Some(true) && output.status.success();
     let detail = payload.get("detail").and_then(|v| v.as_str()).map(str::to_string)
         .unwrap_or_else(|| format!("{label} availability could not be determined."));
     Ok(connectivity::ConnectivityResult {
-        probe_url: String::new(), reachable: ready, https_reachable: None, speech_reachable: ready,
-        http_status: None, http_status_text: None, latency_ms: start.elapsed().as_millis() as u64,
+        reachable: ready, speech_reachable: ready,
+        latency_ms: start.elapsed().as_millis() as u64,
         error: (!ready).then(|| detail.clone()),
         steps: vec![connectivity::Step { step: label.into(), status: if ready { connectivity::StepStatus::Ok } else { connectivity::StepStatus::Error }, detail }],
+        ..Default::default()
     })
 }
 //

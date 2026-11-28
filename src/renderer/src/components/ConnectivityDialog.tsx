@@ -1,7 +1,7 @@
-import type { ConnectivityResult as TransportResult } from '../../../preload/index'
+import type { ConnectivityResultEvent } from '@shared/tauri-contract'
 import { SettingsDialog } from './SettingsDialog'
 
-export type ConnectivityResult = TransportResult & { testedAtIso: string }
+export type ConnectivityResult = ConnectivityResultEvent & { testedAtIso: string }
 
 type ConnectivityDialogProps = {
   isOpen: boolean
