@@ -1,4 +1,5 @@
 import type { AzureSpeechModel, RecognitionProvider, TranscriptionMode } from './config-contract'
+import type { ConnectivityResultEvent } from './tauri-contract'
 
 export type TranscriptSource = 'mic' | 'speaker'
 export type TranscriptState = 'interim' | 'final'
@@ -141,17 +142,7 @@ export interface TranscriptApi {
   onQuitExport: (cb: (requestId: string) => void) => () => void
   completeQuitExport: (requestId: string, error: string | null) => Promise<void>
   selectTranscriptDirectory: () => Promise<string | null>
-  testAzureConnectivity: (payload?: unknown) => Promise<{
-    probeUrl: string
-    reachable: boolean
-    httpsReachable?: boolean
-    speechReachable: boolean
-    httpStatus?: number
-    httpStatusText?: string
-    latencyMs: number
-    error?: string
-    steps: Array<{ step: string; status: 'ok' | 'warn' | 'error'; detail: string }>
-  }>
+  testAzureConnectivity: (payload?: unknown) => Promise<ConnectivityResultEvent>
   copyTranscript: (segments: TranscriptSegment[], startedAt?: string) => Promise<void>
   onSegment: (cb: (segment: TranscriptSegment) => void) => () => void
   onError: (cb: (error: TranscriptError) => void) => () => void
