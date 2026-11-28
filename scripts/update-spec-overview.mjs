@@ -61,7 +61,11 @@ function collect() {
 
 function short(text, max) {
   const clean = text.replace(/\s+/g, ' ').trim()
-  return clean.length > max ? clean.slice(0, max - 1).trimEnd() + '…' : clean
+  if (clean.length <= max) return clean
+  let cut = clean.slice(0, max - 1).trimEnd()
+  // Eine Kuerzung darf keinen halben Markdown-Link hinterlassen.
+  cut = cut.replace(/\[[^\]]*\]\([^)]*$/, '').replace(/\[[^\]]*$/, '').trimEnd()
+  return cut.replace(/[\s,;:.-]+$/, '') + '…'
 }
 
 function build({ hardware, deliberate, marked }) {

@@ -557,6 +557,13 @@ danach nur jede 1000.
 
 Siehe [T-201](./specs/T-201-json-lines-protokoll-tauri-zu-sidecar.md).
 
+**Fortschreibung 2026-11-28 (v0.2.0):** Der Versionsabgleich ist streng:
+App und Sidecar muessen exakt Protokoll `2.0.0` verwenden, eine aeltere
+Version wird abgewiesen. Grund ist die Audioaktivitaetsmeldung, die der
+Stille-Stopp braucht; sie gibt es erst ab dieser Version. Die Aenderung
+erlaubt bewusst keine Abwaertskompatibilitaet. Die Entscheidung liegt auch in
+[T-201](./specs/T-201-json-lines-protokoll-tauri-zu-sidecar.md).
+
 ## AD-019 · Latenzmessung als Stufenmessung im Sidecar (2026-11-17)
 
 **Kontext:** Die Abnahme verlangt eine End-to-End-Latenz (< 5 s). Bisher gab es

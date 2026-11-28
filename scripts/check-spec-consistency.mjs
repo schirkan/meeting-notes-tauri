@@ -92,6 +92,13 @@ check('**' + expectOpen + ' offene Punkte in ', expectOpen)
 check('(' + expectHw + ' Punkte)', expectHw)
 check('(' + expectDl + ' Punkte)', expectDl)
 
+// Jede Spec-Datei muss im Spec-Index von SPEC.md verlinkt sein.
+for (const file of files) {
+  if (!specMd.includes('./specs/' + file)) {
+    problems.push('SPEC.md: ' + file + ' fehlt im Spec-Index')
+  }
+}
+
 console.log('  Specs markiert: ' + markedSpecs + ' | Checkboxen: ' + ticked + ' abgehakt, ' + open + ' offen')
 if (problems.length === 0) {
   console.log('  Spec-Konsistenz: OK')

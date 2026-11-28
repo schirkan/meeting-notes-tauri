@@ -149,6 +149,8 @@ Offene Abnahmen und Messverfahren: [T-500](./specs/T-500-qualitaetssicherung-und
 
 ## Workboard
 
+- Code- und Doku-Review mit Vereinfachungs-Refactoring: `e5ad3537-a868-402f-9255-58534d7a1dc4`.
+
 - Review-Fixes, Paketupdates und Release v0.2.0: `bbef3512-a868-402f-9255-58534d7a1dc4`.
 
 - Batch-Dateitranskription und lokaler Recorder: `440e6921-7d49-4702-b849-2fb43e36d1f4`.

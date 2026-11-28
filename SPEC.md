@@ -1,4 +1,4 @@
-# Spezifikation v0.1 — Meeting Notes
+# Spezifikation v0.2 - Meeting Notes
 
 Stand: 28.11.2026
 Status: Die folgenden Anforderungen beschreiben [v0.2.0](https://github.com/schirkan/meeting-notes-tauri/releases/tag/v0.2.0), einschliesslich lokaler WAV-Aufnahme, Dateitranskription, experimentellem Windows SAPI und Web Speech. App und Sidecar erfordern gemeinsam Protokoll 2.0.0. Offene Abnahmen stehen in den Einzel-Specs.
@@ -56,7 +56,7 @@ _Dieser Abschnitt wird von `npm run docs:specs` aus den Spec-Dateien erzeugt._
 | T-513 | Stille-Timer mit echten Mikrofon- und Loopback-Quellen bei verborgene… | erfordert interaktive Windows- und Audio-Abnahme. |
 | T-513 | Ein normales Podcast-Playback loest **keinen** Auto-Start aus. | Fuer die Gegenprobe am Zielrechner liegt kein Ergebnis vor. |
 | T-513 | Fenster-/Applikations-Fallback nur bei nachgewiesenem Bedarf ergaenze… | Der Nutzer bestaetigte am 28.11.2026, dass Teams funktioniert. Fuer den bestaetigten Teams-Fall ist kein Fallback noetig; daraus… |
-| T-520 | Kosten-, Qualitaets-, Proxy- und Portable-Nachweise fuer die MAI-Frei… | Der Nutzer hat den Freigabevorbehalt am 28.11.2026 bestaetigt. Die separat abgefragten Nachweise in [T-522](./T-522-mai-transcrib… |
+| T-520 | Kosten-, Qualitaets-, Proxy- und Portable-Nachweise fuer die MAI-Frei… | Der Nutzer hat den Freigabevorbehalt am 28.11.2026 bestaetigt. Die separat abgefragten Nachweise in… |
 | T-523 | Laufzeitnachweis fuer die experimentellen Modelle auf Windows x64. | Laut Nutzerrueckmeldung vom 28.11.2026 ist die SAPI-Qualitaet weiterhin sehr schlecht. Quellenisolation, Dauerlauf und WebView2-M… |
 
 ### Nächste Schritte auf dem Zielrechner
@@ -316,8 +316,9 @@ generierte Uebersicht im Abschnitt **Stand der Specs** fasst offene Punkte zusam
 - [T-509: WasapiRecorderBuilder](./specs/T-509-audio-capture-auf-wasapirecorderbuilder-umstellen.md)
 - [T-511: Transkriptionsquellen](./specs/T-511-transkriptions-quellen-auswaehlen.md)
 - [T-512: Target-Framework und Single-File-Sidecar](./specs/T-512-sidecar-targetframeworks-und-single-file.md)
-- [T-517: Echo cancellation (Alpha) – Opt-in und Einstellungen](./specs/T-517-echo-cancellation-alpha.md)
-- [T-518: Echo cancellation – lokale Audio-Pipeline](./specs/T-518-echo-cancellation-audio-pipeline.md)
+- [T-525: Batch-Transkription und lokale Aufnahme](./specs/T-525-batch-transkription-und-lokale-aufnahme.md)
+- [T-517: Echo cancellation (Alpha) - Archiv](./specs/T-517-echo-cancellation-alpha.md)
+- [T-518: Echo cancellation - lokale Audio-Pipeline (Archiv)](./specs/T-518-echo-cancellation-audio-pipeline.md)
 - [T-520: MAI-Transcribe-2-Streaming – optionales Feature](./specs/T-520-mai-transcribe-streaming-feature.md)
 - [T-521: MAI-Transcribe-2-Streaming – Mehrkanal im Sidecar](./specs/T-521-mai-transcribe-mehrkanal-sidecar.md)
 - [T-522: MAI-Transcribe-2-Streaming – Machbarkeit, Kosten und Abnahme](./specs/T-522-mai-transcribe-machbarkeit-kosten-abnahme.md)
@@ -344,6 +345,7 @@ generierte Uebersicht im Abschnitt **Stand der Specs** fasst offene Punkte zusam
 - [T-404: Sprecherzuordnung, Auto-Scroll und Fokus](./specs/T-404-speaker-mapping-auto-scroll-focus-trap.md)
 - [T-506: Markdown-Export](./specs/T-506-transkript-markdown-export-und-frontmatter.md)
 - [T-507: Pause, Stop und Sitzungsidentitaet](./specs/T-507-pause-stop-und-sitzungsgebundene-sprecherzuordnung.md)
+- [T-516: Englische Oberflaeche und oeffentliche Doku](./specs/T-516-englische-oberflaeche-und-oeffentliche-doku.md)
 
 ### Qualitaet, Build und Release
 - [T-500: Qualitaetssicherung und Akzeptanz](./specs/T-500-qualitaetssicherung-und-akzeptanztests.md)
