@@ -10,16 +10,22 @@ rust-version = "1.90"
 
 [lib]
 name = "meeting_notes_lib"
-# Tauri 2 linkt die Lib statisch in die EXE — `cdylib` würde nur eine
-# ~28 MB große DLL erzeugen, die niemand lädt (sie landete bisher
-# trotzdem im Release-Ordner und wurde von dist-portable.mjs blind
-# mitkopiert).
-crate-type = ["staticlib", "rlib"]
+# Tauri 2 linkt die Lib statisch in die EXE - dafür reicht das rlib.
+# Ein staticlib erzeugt zusätzlich eine .lib von ~1 GB (mit vollen
+# Debug-Infos), die niemand benutzt; cargo behält davon dutzende
+# Varianten im target-Verzeichnis (15 GB in target/debug/deps).
+# Ein cdylib würde nur eine ~28 MB DLL erzeugen, die niemand lädt.
+crate-type = ["rlib"]
 
 [profile.release]
-incremental = true
+incremental = false
 debug = false
 strip = "debuginfo"
+
+[profile.dev]
+# Nur Zeilen-Tabellen statt voller DWARF-Infos: spart die
+# Debug-Artefakte in target/debug (dort lagen 53 GB).
+debug = "line-tables-only"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
