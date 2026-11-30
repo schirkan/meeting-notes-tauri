@@ -35,8 +35,11 @@ internal static class SapiValidation
         {
             var start = new ProcessStartInfo(executable)
             {
-                UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true,
-                RedirectStandardOutput = true, RedirectStandardError = true
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
             };
             foreach (var arg in args) start.ArgumentList.Add(arg);
             configure(start);

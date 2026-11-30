@@ -59,33 +59,33 @@ internal static class TranscriptionValidation
         // Quellenauswahl: nur transkribierte Quellen bekommen einen Recognizer.
         var config = new AzureSpeechConfig("wss://localhost/speech/universal/v2", "westeurope", "validation-key", true, null);
         foreach (var mic in new[] { true, false })
-        foreach (var speaker in new[] { true, false })
-        {
-            var transcription = new TranscriptionSettings(mic, speaker);
-            var settings = new UserSettings("de-DE", new DeviceIds(null, null)) { Transcription = transcription };
-            using var service = new AzureSpeechService(config, settings);
-
-            var expected = new List<string>();
-            if (mic) expected.Add(AzureSpeechService.SourceMic);
-            if (speaker) expected.Add(AzureSpeechService.SourceSpeaker);
-            check(service.TranscriptionSources.SequenceEqual(expected),
-                "Only transcribed sources receive a recognizer");
-
-            // Die Sprechererkennung wirkt nur, wenn eine transkribierte Quelle sie nutzt.
-            foreach (var diaMic in new[] { true, false })
-            foreach (var diaSpeaker in new[] { true, false })
+            foreach (var speaker in new[] { true, false })
             {
-                var withDiarization = new UserSettings("de-DE", new DeviceIds(null, null))
-                {
-                    Transcription = transcription,
-                    Diarization = new DiarizationSettings(diaMic, diaSpeaker)
-                };
-                using var diarizedService = new AzureSpeechService(config, withDiarization);
-                var effective = (mic && diaMic) || (speaker && diaSpeaker);
-                check(diarizedService.EffectiveDiarization == effective,
-                    "Intermediate diarization is effective only for transcribed sources");
+                var transcription = new TranscriptionSettings(mic, speaker);
+                var settings = new UserSettings("de-DE", new DeviceIds(null, null)) { Transcription = transcription };
+                using var service = new AzureSpeechService(config, settings);
+
+                var expected = new List<string>();
+                if (mic) expected.Add(AzureSpeechService.SourceMic);
+                if (speaker) expected.Add(AzureSpeechService.SourceSpeaker);
+                check(service.TranscriptionSources.SequenceEqual(expected),
+                    "Only transcribed sources receive a recognizer");
+
+                // Die Sprechererkennung wirkt nur, wenn eine transkribierte Quelle sie nutzt.
+                foreach (var diaMic in new[] { true, false })
+                    foreach (var diaSpeaker in new[] { true, false })
+                    {
+                        var withDiarization = new UserSettings("de-DE", new DeviceIds(null, null))
+                        {
+                            Transcription = transcription,
+                            Diarization = new DiarizationSettings(diaMic, diaSpeaker)
+                        };
+                        using var diarizedService = new AzureSpeechService(config, withDiarization);
+                        var effective = (mic && diaMic) || (speaker && diaSpeaker);
+                        check(diarizedService.EffectiveDiarization == effective,
+                            "Intermediate diarization is effective only for transcribed sources");
+                    }
             }
-        }
 
         // Beide Quellen ausgeschaltet -> kein Recognizer, Start bricht ab.
         var none = new UserSettings("de-DE", new DeviceIds(null, null))

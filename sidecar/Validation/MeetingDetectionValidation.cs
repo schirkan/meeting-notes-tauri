@@ -53,8 +53,11 @@ internal static class MeetingDetectionValidation
         var ownName = System.Diagnostics.Process.GetCurrentProcess().ProcessName;
         var start = new System.Diagnostics.ProcessStartInfo(sidecar)
         {
-            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
-            UseShellExecute = false, CreateNoWindow = true
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
         };
         foreach (var argument in new[] { "--detect-only", "--meeting-processes", ownName }) start.ArgumentList.Add(argument);
         using var process = System.Diagnostics.Process.Start(start)!;

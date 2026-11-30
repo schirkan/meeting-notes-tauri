@@ -87,18 +87,18 @@ internal static class DiarizationValidation
             stereoSpeech.GetProperty(PropertyId.SpeechServiceResponse_DiarizeIntermediateResults) == "true",
             "Stereo can request interim results and interim speaker IDs");
         foreach (var enabled in new[] { false, true })
-        using (var service = new AzureSpeechService(mai, new UserSettings("de-DE", new DeviceIds(null, null))
+            using (var service = new AzureSpeechService(mai, new UserSettings("de-DE", new DeviceIds(null, null))
             { Diarization = new DiarizationSettings(enabled, enabled) }))
-        {
-            var maiSpeech = SpeechConfiguration.Create(mai, "de-DE", diarizeIntermediateResults: enabled);
-            check(maiSpeech.Model == "mai-transcribe-2-streaming" &&
-                SpeechConfiguration.CreateLanguageDetection(mai.Model, "de-DE") is null &&
-                maiSpeech.GetProperty(PropertyId.SpeechServiceResponse_DiarizeIntermediateResults) == "false" &&
-                !service.EffectiveDiarization &&
-                service.GetRecognitionMode(AzureSpeechService.SourceMic) == "speechRecognizer" &&
-                service.GetRecognitionMode(AzureSpeechService.SourceSpeaker) == "speechRecognizer",
-                "MAI uses the speech recognizer without diarization regardless of speaker settings");
-        }
+            {
+                var maiSpeech = SpeechConfiguration.Create(mai, "de-DE", diarizeIntermediateResults: enabled);
+                check(maiSpeech.Model == "mai-transcribe-2-streaming" &&
+                    SpeechConfiguration.CreateLanguageDetection(mai.Model, "de-DE") is null &&
+                    maiSpeech.GetProperty(PropertyId.SpeechServiceResponse_DiarizeIntermediateResults) == "false" &&
+                    !service.EffectiveDiarization &&
+                    service.GetRecognitionMode(AzureSpeechService.SourceMic) == "speechRecognizer" &&
+                    service.GetRecognitionMode(AzureSpeechService.SourceSpeaker) == "speechRecognizer",
+                    "MAI uses the speech recognizer without diarization regardless of speaker settings");
+            }
         var stereoArgs = ArgsParser.Parse(["--audio-mode", "stereo"]);
         try
         {
@@ -107,55 +107,55 @@ internal static class DiarizationValidation
         }
         catch (ArgumentException) { check(true, "MAI rejects stereo on the standalone CLI"); }
         foreach (var mic in new[] { true, false })
-        foreach (var speaker in new[] { true, false })
-        {
-            var options = ArgsParser.ParseDiarization(ArgsParser.Parse([
-                "--diarization-mic", mic.ToString().ToLowerInvariant(),
-                "--diarization-speaker", speaker.ToString().ToLowerInvariant()]));
-            var settings = new UserSettings("de-DE", new DeviceIds(null, null)) { Diarization = options };
-            using var service = new AzureSpeechService(config, settings);
-            var speechConfig = SpeechConfiguration.Create(config, settings.Language, mic || speaker);
-            check(speechConfig.GetProperty(PropertyId.SpeechServiceResponse_DiarizeIntermediateResults) == (mic || speaker ? "true" : "false"), "Installed SDK supports native intermediate diarization property");
-            foreach (var source in new[] { AzureSpeechService.SourceMic, AzureSpeechService.SourceSpeaker })
+            foreach (var speaker in new[] { true, false })
             {
-                var enabled = options.IsEnabled(source);
-                check(service.GetRecognitionMode(source) == (enabled ? "conversationTranscriber" : "speechRecognizer"), "Independent recognizer selection");
-                var originalOut = Console.Out;
-                using var output = new StringWriter();
-                try
+                var options = ArgsParser.ParseDiarization(ArgsParser.Parse([
+                    "--diarization-mic", mic.ToString().ToLowerInvariant(),
+                "--diarization-speaker", speaker.ToString().ToLowerInvariant()]));
+                var settings = new UserSettings("de-DE", new DeviceIds(null, null)) { Diarization = options };
+                using var service = new AzureSpeechService(config, settings);
+                var speechConfig = SpeechConfiguration.Create(config, settings.Language, mic || speaker);
+                check(speechConfig.GetProperty(PropertyId.SpeechServiceResponse_DiarizeIntermediateResults) == (mic || speaker ? "true" : "false"), "Installed SDK supports native intermediate diarization property");
+                foreach (var source in new[] { AzureSpeechService.SourceMic, AzureSpeechService.SourceSpeaker })
                 {
-                    Console.SetOut(output);
-                    foreach (var state in new[] { "interim", "final" })
-                    foreach (var id in new string?[] { "Guest-1", " raw-sdk-id ", "Unknown", null, "", " " })
-                        service.EmitTranscript(source, "validation text", state, 0.9, id, "de-DE");
-                }
-                finally { Console.SetOut(originalOut); }
-                var events = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries)
-                    .Select(line => JsonDocument.Parse(line)).ToArray();
-                try
-                {
-                    check(events.Count(e => e.RootElement.TryGetProperty("code", out var code) && code.GetString() == "missing_speaker") == (enabled ? 1 : 0), "Warnings occur once only for diarized sources");
-                    var transcripts = events.Where(e => e.RootElement.GetProperty("type").GetString() == "transcript").ToArray();
-                    check(transcripts.Length == 12, "Both interim and final events emitted");
-                    for (var i = 0; i < transcripts.Length; i++)
+                    var enabled = options.IsEnabled(source);
+                    check(service.GetRecognitionMode(source) == (enabled ? "conversationTranscriber" : "speechRecognizer"), "Independent recognizer selection");
+                    var originalOut = Console.Out;
+                    using var output = new StringWriter();
+                    try
                     {
-                        var payload = transcripts[i].RootElement.GetProperty("payload");
-                        var expected = enabled
-                            ? new[] { "Guest-1", " raw-sdk-id ", "Unknown", "unknown", "unknown", "unknown" }[i % 6]
-                            : source == AzureSpeechService.SourceMic ? "self" : "guest";
-                        check(payload.GetProperty("source").GetString() == source, "Raw source preserved");
-                        check(payload.GetProperty("speaker").GetString() == expected, "Raw SDK ID or fixed source speaker preserved, missing ID falls back to unknown");
-                        check(payload.GetProperty("speakerIdentified").GetBoolean() == (enabled && i % 6 < 2),
-                            "Only known diarized SDK IDs identify a speaker");
-                        check(payload.GetProperty("state").GetString() == (i < 6 ? "interim" : "final"), "Transcript state preserved");
-                        // T-507: Jedes Segment traegt die Session-Dimension. Ohne sie
-                        // kann das UI "Guest-1" aus zwei Sitzungen nicht trennen.
-                        check(payload.TryGetProperty("sessionId", out var sessionId) && !string.IsNullOrWhiteSpace(sessionId.GetString()),
-                            "Every segment carries a session id");
+                        Console.SetOut(output);
+                        foreach (var state in new[] { "interim", "final" })
+                            foreach (var id in new string?[] { "Guest-1", " raw-sdk-id ", "Unknown", null, "", " " })
+                                service.EmitTranscript(source, "validation text", state, 0.9, id, "de-DE");
                     }
+                    finally { Console.SetOut(originalOut); }
+                    var events = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                        .Select(line => JsonDocument.Parse(line)).ToArray();
+                    try
+                    {
+                        check(events.Count(e => e.RootElement.TryGetProperty("code", out var code) && code.GetString() == "missing_speaker") == (enabled ? 1 : 0), "Warnings occur once only for diarized sources");
+                        var transcripts = events.Where(e => e.RootElement.GetProperty("type").GetString() == "transcript").ToArray();
+                        check(transcripts.Length == 12, "Both interim and final events emitted");
+                        for (var i = 0; i < transcripts.Length; i++)
+                        {
+                            var payload = transcripts[i].RootElement.GetProperty("payload");
+                            var expected = enabled
+                                ? new[] { "Guest-1", " raw-sdk-id ", "Unknown", "unknown", "unknown", "unknown" }[i % 6]
+                                : source == AzureSpeechService.SourceMic ? "self" : "guest";
+                            check(payload.GetProperty("source").GetString() == source, "Raw source preserved");
+                            check(payload.GetProperty("speaker").GetString() == expected, "Raw SDK ID or fixed source speaker preserved, missing ID falls back to unknown");
+                            check(payload.GetProperty("speakerIdentified").GetBoolean() == (enabled && i % 6 < 2),
+                                "Only known diarized SDK IDs identify a speaker");
+                            check(payload.GetProperty("state").GetString() == (i < 6 ? "interim" : "final"), "Transcript state preserved");
+                            // T-507: Jedes Segment traegt die Session-Dimension. Ohne sie
+                            // kann das UI "Guest-1" aus zwei Sitzungen nicht trennen.
+                            check(payload.TryGetProperty("sessionId", out var sessionId) && !string.IsNullOrWhiteSpace(sessionId.GetString()),
+                                "Every segment carries a session id");
+                        }
+                    }
+                    finally { foreach (var item in events) item.Dispose(); }
                 }
-                finally { foreach (var item in events) item.Dispose(); }
             }
-        }
     }
 }

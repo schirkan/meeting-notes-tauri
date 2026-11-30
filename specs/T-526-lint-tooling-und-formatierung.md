@@ -31,7 +31,7 @@ Verhaltensaenderung geaendert. Das ist bewusst entschieden und in `biome.json`
 - [x] **TypeScript-Typpruefung**: `npm run typecheck` meldet mit `strict`, `noUnusedLocals` und `noUnusedParameters` keine Fehler. Beleg: `tsconfig.json` (drei zusaetzliche Optionen); `npx tsc --noEmit` Exitcode 0.
 - [x] **Rust-Clippy**: `cargo clippy --locked --manifest-path src-tauri\Cargo.toml --all-targets -- -D warnings` ist gruen. Beleg: die acht Befunde - unnoetige Borrows in `commands.rs` und `connectivity.rs`, `assert_eq!` mit Literal-Bool, manueller Bereichscheck in `latency.rs`, `Default` von Hand in `settings.rs`, manuelles `is_multiple_of` in `state.rs`, Testmodul vor Code in `sidecar.rs` - sind behoben; Clippy laeuft danach mit Exitcode 0 durch.
 - [x] **Rust-Formatierung**: `cargo fmt --manifest-path src-tauri\Cargo.toml -- --check` ist gruen. Beleg: die Normalisierung der 13 betroffenen Dateien liegt in einem eigenen Commit, damit die inhaltlichen Clippy-Korrekturen sichtbar bleiben.
-- [x] **C#-Formatierung**: `dotnet format sidecar\MeetingNotes.Sidecar.csproj --verify-no-changes` ist gruen. Beleg: `.editorconfig` (4 Leerzeichen fuer `.cs`, utf-8, finaler Zeilenumbruch, kein Trailing Whitespace); die neun Whitespace-Befunde - zwei in `SpeechConnectivityDiagnostic.cs`, sieben in `StereoAudioMux.cs` - sind behoben.
+- [x] **C#-Formatierung**: `dotnet format sidecar\MeetingNotes.Sidecar.csproj --verify-no-changes` und dieselbe Pruefung fuer das Validation-Projekt sind gruen. Beleg: `.editorconfig` (4 Leerzeichen fuer `.cs`, utf-8, finaler Zeilenumbruch, kein Trailing Whitespace); die neun Whitespace-Befunde - zwei in `SpeechConnectivityDiagnostic.cs`, sieben in `StereoAudioMux.cs` - sind behoben, ebenso die Befunde in `sidecar/Validation/`.
 - [x] **CI-Gatter**: `.github/workflows/ci.yml` prueft bei jedem Push auf `main` und jedem Pull Request TypeScript (Biome, `tsc`, Node-Tests), Rust (rustfmt, Clippy, `cargo test`) und C# (`dotnet format`, `dotnet build`). Beleg: Workflow mit den Jobs `node`, `rust` und `csharp`.
 - [x] **Release-Gatter**: Der Release-Workflow bricht bei Lint- oder Formatfehlern ab, bevor er ein ZIP veroeffentlicht. Beleg: `.github/workflows/release.yml`, Schritt "Lint and format checks"; aeltere Tags ohne das Tooling ueberspringen die Pruefung bewusst, damit ein Nachlauf alter Releases moeglich bleibt.
 - [x] **Doku**: `npm run lint` ist eingerichtet, damit ist der offene Punkt aus [T-503](./T-503-distribution-und-build-skripte.md) geschlossen. Beleg: `README.md` (Abschnitt "Linting and formatting"), `AGENTS.md` (Befehlstabelle und CI/CD), `CHANGELOG.md`.
@@ -52,6 +52,9 @@ Verhaltensaenderung geaendert. Das ist bewusst entschieden und in `biome.json`
 - **`.editorconfig` minimal**: nur Einrueckung, Zeilenenden, utf-8 und
   Trailing Whitespace. Keine StyleCop-Regeln, kein `TreatWarningsAsErrors` - der
   Build soll warnungsfrei bleiben, ohne dass eine Stilfrage den Build stoppt.
+- **Der Rust-Job braucht das .NET SDK**: `build.rs` publiziert den Sidecar vor
+  jedem Rust-Build - also auch vor `cargo test`. Der Job richtet deshalb dieselbe
+  Toolchain ein wie der Release-Workflow.
 - **Ein CI-Workflow, drei Jobs**: `node`, `rust` und `csharp` laufen parallel
   auf `windows-latest`, weil der Sidecar eine Windows-Runtime braucht. Die
   C#-Validierung mit echter Audio-Hardware bleibt lokal - GitHub-Runner haben

@@ -69,8 +69,11 @@ internal static class BatchProviderValidation
         {
             var start = new ProcessStartInfo(exe)
             {
-                UseShellExecute = false, CreateNoWindow = true,
-                RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
             };
             configure(start);
             foreach (var arg in args) start.ArgumentList.Add(arg);
