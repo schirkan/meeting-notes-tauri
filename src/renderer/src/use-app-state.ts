@@ -595,10 +595,15 @@ export function useAppState(aboutOpen: boolean) {
         web = new WebSpeechSession({
           language: settingsRef.current.language,
           interimResults: settingsRef.current.transcription.webInterimResults,
-          onRestart: () => {
+          onRestart: (reason, message) => {
             if (!web || webSpeechRef.current !== web) return
             const sessionId = web.sessionId
             setSegments((previous) => previous.filter((segment) => segment.sessionId !== sessionId || segment.state !== 'interim'))
+            if (reason === 'failed') {
+              addWebSpeechLog('warn', `Web Speech failed (${message}). Restarting recognition in the same recording.`)
+              showInfo('Web Speech failed. Restarting recognition.')
+              return
+            }
             addWebSpeechLog('warn', 'Web Speech ended unexpectedly. Restarting recognition in the same recording.')
           },
           onSegment: (segment) => {

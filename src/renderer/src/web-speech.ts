@@ -38,13 +38,23 @@ export interface WebSpeechSessionOptions {
   onSegment: (segment: TranscriptSegment) => void
   /** Unexpected termination after readiness; explicit stop/abort never calls this. */
   onEnded: (error?: string) => void
-  onRestart?: () => void
+  /** The native recognition ended or failed; the session starts it again. */
+  onRestart?: (reason: 'ended' | 'failed', message?: string) => void
 }
 
 const startTimeoutMs = 10_000
 const stopTimeoutMs = 3_000
+const endRestartDelayMs = 500
+const failureRestartDelayMs = 1_000
+const maxFailureRestarts = 3
+const stableListeningMs = 10_000
 const cancelled = 'Web Speech recognition was cancelled.'
 let nextSession = 0
+
+/** Permission and model errors do not heal by listening again. */
+function isRetryableError(code: string): boolean {
+  return !['not-allowed', 'service-not-allowed', 'audio-capture', 'language-not-supported'].includes(code)
+}
 
 function recognitionError(code: string): string {
   switch (code) {
@@ -76,6 +86,8 @@ export class WebSpeechSession {
   private phase: 'idle' | 'starting' | 'listening' | 'restarting' | 'stopping' | 'ended' = 'idle'
   private restartTimer?: ReturnType<typeof setTimeout>
   private rapidEnds = 0
+  private failureRestarts = 0
+  private listeningSince = 0
   private run = 0
   private settle?: (error?: string) => void
   private stopPromise?: Promise<void>
@@ -91,7 +103,6 @@ export class WebSpeechSession {
   private async startRecognition(): Promise<void> {
     this.phase = 'starting'
     const run = this.run++
-    let listeningSince = 0
     try {
       const ctor = recognitionConstructor()
       if (!ctor) throw new Error('Web Speech recognition is not available in this WebView.')
@@ -114,23 +125,18 @@ export class WebSpeechSession {
       recognition.onstart = () => {
         if (this.recognition !== recognition || this.phase !== 'starting') return
         this.phase = 'listening'
-        listeningSince = performance.now()
+        this.listeningSince = performance.now()
         this.settle?.()
       }
       recognition.onend = () => {
         if (this.recognition !== recognition) return
         if (this.phase === 'listening') {
-          if (performance.now() - listeningSince >= 10_000) this.rapidEnds = 0
+          if (performance.now() - this.listeningSince >= stableListeningMs) this.rapidEnds = 0
           if (++this.rapidEnds <= 3) {
             this.detachRecognition(false)
             this.phase = 'restarting'
-            this.options.onRestart?.()
-            this.restartTimer = setTimeout(() => {
-              this.restartTimer = undefined
-              void this.startRecognition().catch((error: Error) => {
-                if (error.message !== cancelled) this.options.onEnded(error.message)
-              })
-            }, 500)
+            this.options.onRestart?.('ended')
+            this.scheduleRestart(endRestartDelayMs)
             return
           }
           this.finish('Web Speech recognition ended repeatedly and could not keep listening.')
@@ -140,7 +146,13 @@ export class WebSpeechSession {
         this.finish(error)
       }
       recognition.onerror = ({ error }) => {
-        if (this.recognition === recognition) this.finish(recognitionError(error), true)
+        if (this.recognition !== recognition) return
+        const message = recognitionError(error)
+        if (this.phase === 'listening' && isRetryableError(error)) {
+          this.restartAfterFailure(message)
+          return
+        }
+        this.finish(message, true)
       }
       recognition.onresult = ({ resultIndex, results }) => {
         if (this.recognition !== recognition) return
@@ -178,6 +190,29 @@ export class WebSpeechSession {
       this.finish(undefined, true)
       throw error
     }
+  }
+
+  /** Keeps the recording alive after a failure and starts the native recognition again. */
+  private restartAfterFailure(message: string): void {
+    if (this.phase === 'ended') return
+    if (performance.now() - this.listeningSince >= stableListeningMs) this.failureRestarts = 0
+    if (++this.failureRestarts > maxFailureRestarts) {
+      this.finish(message, true)
+      return
+    }
+    this.detachRecognition(true)
+    this.phase = 'restarting'
+    this.options.onRestart?.('failed', message)
+    this.scheduleRestart(failureRestartDelayMs)
+  }
+
+  private scheduleRestart(delayMs: number): void {
+    this.restartTimer = setTimeout(() => {
+      this.restartTimer = undefined
+      void this.startRecognition().catch((error: Error) => {
+        if (error.message !== cancelled) this.options.onEnded(error.message)
+      })
+    }, delayMs)
   }
 
   /** Waits for finals and end, rejecting on failure or timeout. Cancels an in-flight start. */

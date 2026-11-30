@@ -107,7 +107,8 @@ test('uses the WebKit fallback, starts synchronously but waits for readiness, an
   }
 })
 
-test('reports denied permissions before readiness and network loss after readiness', async (t) => {
+test('reports denied permissions before readiness and restarts after a network failure', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
   const { host, SpeechRecognition, instances } = stubWebView(t)
   host.SpeechRecognition = SpeechRecognition
   host.webkitSpeechRecognition = class { constructor() { assert.fail('unprefixed constructor should win') } }
@@ -119,7 +120,8 @@ test('reports denied permissions before readiness and network loss after readine
   assert.deepEqual(denied.ended, [])
   assert.deepEqual(instances[0].calls, [['start'], ['abort']])
 
-  const active = capture()
+  const restarts = []
+  const active = capture({ onRestart: (reason, message) => restarts.push([reason, message]) })
   const started = active.session.start()
   const recognition = instances[1]
   assert.equal(recognition.interimResults, false)
@@ -130,9 +132,18 @@ test('reports denied permissions before readiness and network loss after readine
   const lateEnd = recognition.onend
   recognition.onerror({ error: 'network' })
   lateEnd()
-  assert.equal(active.ended.length, 1)
-  assert.match(active.ended[0], /could not reach the speech service/)
+  assert.equal(restarts.length, 1)
+  assert.equal(restarts[0][0], 'failed')
+  assert.match(restarts[0][1], /could not reach the speech service/)
+  assert.deepEqual(active.ended, [])
   assert.deepEqual(recognition.calls, [['start'], ['abort']])
+
+  t.mock.timers.tick(1000)
+  assert.equal(instances.length, 3)
+  instances[2].onstart()
+  instances[2].result(0, result('after the failure'))
+  assert.equal(active.segments.at(-1).text, 'after the failure')
+  assert.equal(active.segments.at(-1).sessionId, active.session.sessionId)
 })
 
 test('requires a specific language and maps synchronous permission failures', async (t) => {
@@ -171,6 +182,51 @@ test('restarts native recognition in the same session and cancels restart on Sto
   t.mock.timers.tick(500)
   assert.equal(instances.length, 2)
   assert.deepEqual(ended, [])
+})
+
+test('keeps the recording after failures and gives up after repeated failures', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { host, SpeechRecognition, instances } = stubWebView(t)
+  host.SpeechRecognition = SpeechRecognition
+  const restarts = []
+  const { session, ended, segments } = capture({ onRestart: (reason) => restarts.push(reason) })
+  const started = session.start()
+  instances[0].onstart()
+  await started
+  instances[0].result(0, result('before the failure'))
+  instances[0].onerror({ error: 'network' })
+  assert.deepEqual(restarts, ['failed'])
+  assert.deepEqual(ended, [])
+  t.mock.timers.tick(1000)
+  instances[1].onstart()
+  instances[1].result(0, result('after the failure'))
+  assert.equal(segments.length, 2)
+  assert.equal(segments[0].sessionId, segments[1].sessionId)
+  assert.notEqual(segments[0].id, segments[1].id)
+
+  for (let run = 1; run <= 3; run++) {
+    instances[run].onerror({ error: 'network' })
+    t.mock.timers.tick(1000)
+    if (run < 3) instances[run + 1].onstart()
+  }
+  assert.deepEqual(restarts, ['failed', 'failed', 'failed'])
+  assert.equal(ended.length, 1)
+  assert.match(ended[0], /could not reach the speech service/)
+  assert.equal(instances.length, 4)
+})
+
+test('does not retry a denied microphone after readiness', async (t) => {
+  const { host, SpeechRecognition, instances } = stubWebView(t)
+  host.SpeechRecognition = SpeechRecognition
+  const restarts = []
+  const { session, ended } = capture({ onRestart: (reason) => restarts.push(reason) })
+  const started = session.start()
+  instances[0].onstart()
+  await started
+  instances[0].onerror({ error: 'not-allowed' })
+  assert.deepEqual(restarts, [])
+  assert.equal(ended.length, 1)
+  assert.match(ended[0], /Microphone access was denied/)
 })
 
 test('ends the recording after repeated rapid Web Speech drops', async (t) => {
