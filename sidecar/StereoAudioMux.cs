@@ -151,12 +151,14 @@ internal sealed class StereoAudioWriter
     internal void SetPaused(bool paused)
     {
         lock (_writeGate)
-        lock (_queueGate)
         {
-            if (_completed || _paused == paused) return;
-            _paused = paused;
-            _mux.Reset();
-            if (!paused) _resumeTicks = _getTimestamp();
+            lock (_queueGate)
+            {
+                if (_completed || _paused == paused) return;
+                _paused = paused;
+                _mux.Reset();
+                if (!paused) _resumeTicks = _getTimestamp();
+            }
         }
     }
 

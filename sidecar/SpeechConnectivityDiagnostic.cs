@@ -141,7 +141,7 @@ public static class SpeechConnectivityDiagnostic
             connection = Connection.FromRecognizer(recognizer);
             connection.Connected += (_, _) => connected.TrySetResult(true);
             connection.Disconnected += (_, _) => Fail("Native SDK WSS connection disconnected before readiness verification completed.");
-            recognizer.SessionStarted += (_, _) => session.TrySetResult(new(name, "ok", $"Native SDK WSS Connected and SessionStarted received with silent 16 kHz { (stereo ? "stereo" : "mono") } PCM; recognition and channel routing were not tested."));
+            recognizer.SessionStarted += (_, _) => session.TrySetResult(new(name, "ok", $"Native SDK WSS Connected and SessionStarted received with silent 16 kHz {(stereo ? "stereo" : "mono")} PCM; recognition and channel routing were not tested."));
             recognizer.SessionStopped += (_, _) => Fail("Native SDK session stopped before readiness verification completed.");
             var stream = push;
             feeding = Task.Run(async () =>
