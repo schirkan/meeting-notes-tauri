@@ -4,6 +4,7 @@ import { AboutDialog } from './components/AboutDialog'
 import { BatchAudioPanel } from './components/BatchAudioPanel'
 import { ConfigPanel } from './components/ConfigPanel'
 import { ConnectivityDialog } from './components/ConnectivityDialog'
+import { CostDialog } from './components/CostDialog'
 import { DebugLogPanel } from './components/DebugLogPanel'
 import { HeroStatusCard } from './components/HeroStatusCard'
 import { ProxyPanel } from './components/ProxyPanel'
@@ -17,6 +18,7 @@ import { useAppState } from './use-app-state'
 
 export function App() {
   const [aboutOpen, setAboutOpen] = useState(false)
+  const [costOpen, setCostOpen] = useState(false)
   const [speakersOpen, setSpeakersOpen] = useState(false)
   const [debugVisible, setDebugVisible] = useState(false)
   const [debugShownBefore, setDebugShownBefore] = useState(false)
@@ -84,6 +86,7 @@ export function App() {
     setDialogSettings,
     onToggleDevtools,
     onOpenRepository,
+    onOpenAzurePricing,
     setSpeakerAliases,
     settings,
     settingsDialogOpen,
@@ -121,7 +124,7 @@ export function App() {
         && ['text', 'search', 'email', 'url', 'tel', 'password', 'number'].includes(field.type))) return
       event.preventDefault()
     }}>
-      <div className="console-shell" inert={settingsDialogOpen || connectivityDialogOpen || aboutOpen} aria-hidden={settingsDialogOpen || connectivityDialogOpen || aboutOpen}>
+      <div className="console-shell" inert={settingsDialogOpen || connectivityDialogOpen || aboutOpen || costOpen} aria-hidden={settingsDialogOpen || connectivityDialogOpen || aboutOpen || costOpen}>
         <HeroStatusCard
           status={status}
           statusLabel={statusLabel}
@@ -159,7 +162,11 @@ export function App() {
         />
         {home ? <div className="home-scroll"><div className="home-layout">
           <section className="home-workflow" aria-labelledby="record-workflow-heading">
-            <header><h2 id="record-workflow-heading">Record a meeting</h2><p className="meta">Capture your microphone, speaker audio, or both.</p></header>
+            <header>
+              <h2 id="record-workflow-heading">Record a meeting</h2>
+              <p className="meta">Capture your microphone, speaker audio, or both.</p>
+              <button type="button" className="text-link" onClick={() => setCostOpen(true)}>Cost per model</button>
+            </header>
             <fieldset className="home-mode" aria-label="Transcription mode" disabled={batchBusy}>
               <label title="See the transcript as the meeting happens.">
                 <input type="radio" name="meeting-mode" checked={settings.transcription.mode !== 'unsupported' && !batch}
@@ -217,7 +224,7 @@ export function App() {
         />}
       </div>
 
-      {silenceCountdown !== null && !settingsDialogOpen && !connectivityDialogOpen && !aboutOpen && <div className="silence-warning" role="status">
+      {silenceCountdown !== null && !settingsDialogOpen && !connectivityDialogOpen && !aboutOpen && !costOpen && <div className="silence-warning" role="status">
         <span>No audio detected. Recording will stop in {silenceCountdown}s.</span>
         <button type="button" onClick={restartSilenceTimer}>Keep recording</button>
         <button type="button" onClick={() => { restartSilenceTimer(); void onToggleRecording() }}>Stop now</button>
@@ -286,6 +293,8 @@ export function App() {
       </SettingsDialog>
 
       <AboutDialog isOpen={aboutOpen} onClose={() => setAboutOpen(false)} onOpenRepository={onOpenRepository} />
+
+      <CostDialog isOpen={costOpen} onClose={() => setCostOpen(false)} onOpenPricing={onOpenAzurePricing} />
 
       <ConnectivityDialog
         isOpen={connectivityDialogOpen}

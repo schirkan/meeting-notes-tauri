@@ -228,6 +228,17 @@ summary::-webkit-details-marker { display: none; }
 .about-details { display: grid; gap: 12px; min-width: 0; }
 .about-details > * { margin: 0; }
 .about-details a { color: var(--accent); overflow-wrap: anywhere; }
+.cost-dialog { max-width: 560px; }
+.cost-dialog-content { display: grid; gap: 14px; }
+.cost-model { border: 1px solid var(--line); border-radius: 9px; padding: 12px 14px; }
+.cost-model h3 { margin: 0 0 6px; font-size: 13px; }
+.cost-model-summary { margin: 0 0 8px; }
+.cost-model ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.cost-model li { color: var(--muted); }
+.cost-dialog-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.cost-dialog-footer .meta { margin: 0; }
+.text-link { min-height: 0; padding: 0; border: 0; background: transparent; color: var(--accent); text-decoration: underline; width: fit-content; }
+.text-link:hover:not(:disabled) { background: transparent; text-decoration: none; }
 .audio-settings-grid { grid-template-columns: minmax(0, 1fr); margin-top: 22px; }
 .settings-dialog .proxy-settings-grid { grid-template-columns: minmax(0, 35fr) minmax(0, 15fr) repeat(2, minmax(0, 25fr)); }
 .proxy-settings-grid > label { align-content: end; }

@@ -191,6 +191,14 @@ export function useAppState(aboutOpen: boolean) {
     }
   }
 
+  const onOpenAzurePricing = async () => {
+    try {
+      await window.transcriptApi.openAzurePricing()
+    } catch (error) {
+      showError(errorDetail(error, 'The Azure pricing page could not be opened.'))
+    }
+  }
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'F12') return
@@ -1311,6 +1319,7 @@ export function useAppState(aboutOpen: boolean) {
   return {
     onToggleDevtools,
     onOpenRepository,
+    onOpenAzurePricing,
     configDraft,
     configState,
     savedFeatures,

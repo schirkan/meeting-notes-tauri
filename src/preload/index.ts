@@ -63,6 +63,7 @@ function subscribe<T>(event: string, cb: (payload: T) => void): () => void {
 const api: TranscriptApi = {
   toggleDevtools: () => invoke<void>(TAURI_COMMANDS.toggleDevtools),
   openRepository: () => invoke<void>(TAURI_COMMANDS.openRepository),
+  openAzurePricing: () => invoke<void>(TAURI_COMMANDS.openAzurePricing),
   start: (expectedProvider, expectedMode, requestedAtMs) => invoke<TranscriptStatus>(TAURI_COMMANDS.startRecording, { expectedProvider, expectedMode, requestedAtMs }),
   pickBatchAudio: () => invoke<string | null>(TAURI_COMMANDS.pickBatchAudio),
   inspectBatchAudio: (path) => invoke<BatchAudioInspection>(TAURI_COMMANDS.inspectBatchAudio, { path }),

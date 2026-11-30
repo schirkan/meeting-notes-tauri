@@ -96,6 +96,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::toggle_devtools,
             commands::open_repository,
+            commands::open_azure_pricing,
             commands::start_recording,
             commands::show_silence_warning,
             batch::pick_batch_audio,

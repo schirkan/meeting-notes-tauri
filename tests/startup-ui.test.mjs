@@ -73,6 +73,7 @@ async function openApp(options) {
         window.devtoolsToggleCalls = (window.devtoolsToggleCalls ?? 0) + 1
       },
       openRepository: async () => { window.repositoryOpened = true },
+      openAzurePricing: async () => { window.azurePricingOpened = true },
       getStatus: async () => {
         const snapshot = currentStatus
         if (input.deferInitialStatus) {
@@ -346,6 +347,31 @@ test('About has only a close button, repository link and focus trap; menu and F1
     await page.getByLabel('More actions', { exact: true }).click()
     await page.getByRole('button', { name: 'About', exact: true }).click()
     await dialog.getByRole('button').click()
+    assert.equal(await dialog.count(), 0)
+  } finally { await page.close() }
+})
+
+test('Cost per model shows every model with its extras and opens the Azure pricing page', async () => {
+  const page = await openApp({ configState: { exists: true, path: 'test-config', config: validConfig } })
+  try {
+    await page.getByRole('button', { name: 'Cost per model', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Cost per model', exact: true })
+    await dialog.waitFor()
+    const models = dialog.locator('.cost-model')
+    assert.equal(await models.count(), 4)
+    assert.deepEqual(await models.locator('h3').allInnerTexts(), [
+      'Azure Speech (standard)',
+      'Azure MAI Transcribe (Preview)',
+      'Windows SAPI (Experimental)',
+      'Web Speech API (Experimental)'
+    ])
+    // Every model carries its own extras, and the models are stacked.
+    assert.ok(await models.locator('li').count() >= 12)
+    const boxes = await models.evaluateAll(elements => elements.map(element => element.getBoundingClientRect()))
+    assert.ok(boxes.slice(1).every((box, index) => box.top >= boxes[index].bottom), 'Models are not stacked')
+    await dialog.getByRole('button', { name: 'Open Azure pricing' }).click()
+    assert.equal(await page.evaluate(() => window.azurePricingOpened), true)
+    await page.keyboard.press('Escape')
     assert.equal(await dialog.count(), 0)
   } finally { await page.close() }
 })

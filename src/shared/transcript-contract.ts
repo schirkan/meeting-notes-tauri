@@ -122,6 +122,7 @@ export type TranscriptProvider = 'azure' | Exclude<RecognitionProvider, 'unsuppo
 export interface TranscriptApi {
   toggleDevtools: () => Promise<void>
   openRepository: () => Promise<void>
+  openAzurePricing: () => Promise<void>
   start: (expectedProvider: TranscriptProvider | 'unsupported', expectedMode: TranscriptionMode, requestedAtMs: number) => Promise<TranscriptStatus>
   pickBatchAudio: () => Promise<string | null>
   inspectBatchAudio: (path: string) => Promise<BatchAudioInspection>

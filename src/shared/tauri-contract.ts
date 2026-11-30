@@ -7,6 +7,7 @@
 export const TAURI_COMMANDS = {
   toggleDevtools: 'toggle_devtools',
   openRepository: 'open_repository',
+  openAzurePricing: 'open_azure_pricing',
   startRecording: 'start_recording',
   showSilenceWarning: 'show_silence_warning',
   pickBatchAudio: 'pick_batch_audio',

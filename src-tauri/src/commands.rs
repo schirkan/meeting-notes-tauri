@@ -36,6 +36,19 @@ pub fn open_repository(app: AppHandle) -> Result<(), String> {
         .map_err(|error| format!("The repository could not be opened: {error}"))
 }
 
+/// Offizielle Azure-Speech-Preisliste. Die URL ist fest verdrahtet, damit der
+/// Renderer keine beliebigen Adressen oeffnen kann (T-528).
+pub const AZURE_SPEECH_PRICING_URL: &str =
+    "https://azure.microsoft.com/pricing/details/cognitive-services/speech-services/";
+
+#[tauri::command]
+pub fn open_azure_pricing(app: AppHandle) -> Result<(), String> {
+    #[allow(deprecated)]
+    app.shell()
+        .open(AZURE_SPEECH_PRICING_URL, None)
+        .map_err(|error| format!("The Azure pricing page could not be opened: {error}"))
+}
+
 /// Geraeteinfo des Renderers (camelCase). Die Aliase erlauben
 /// zusaetzlich das PascalCase-Payload des Sidecars.
 #[derive(Clone, Debug, Serialize, Deserialize)]
