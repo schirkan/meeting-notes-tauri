@@ -152,6 +152,22 @@ muss die zueinander passenden Binaries mit Sidecar-Protokoll 2.0.0 enthalten.
 Der Tag-Workflow baut das Paket, prueft Smoke und Deployment und publiziert
 ZIP und SHA256-Datei zusammen. Workboard: `bbef3512-a868-402f-9255-58534d7a1dc4`.
 
+### Release v0.3.0 (30.11.2026)
+
+Der Release-Pfad prueft vor dem ZIP die Lint-, Format- und Sidecar-Pruefungen
+und validiert danach das publizierte Sidecar-Binary gegen dieselben
+Assertions. [Workflow-Run 46405286694](https://github.com/schirkan/meeting-notes-tauri/actions/runs/46405286694)
+war fuer Tag-Commit `11d359c` (Tag `v0.3.0`) erfolgreich; der CI-Lauf
+[46404753032](https://github.com/schirkan/meeting-notes-tauri/actions/runs/46404753032)
+war auf `main` gruen (TypeScript, Rust, C#-Build, C#-Sidecar-Validierung).
+GitHub fuehrt [v0.3.0](https://github.com/schirkan/meeting-notes-tauri/releases/tag/v0.3.0)
+als veroeffentlicht. Das Portable-ZIP `MeetingNotes-v0.3.0-win-x64.zip` hat
+17.309.487 Bytes, SHA-256
+`a0f68ac4081c3dcec979912d0af687d1ddf94323858232a483fdea14989eceb7`; der Wert
+stimmt mit `SHA256SUMS.txt` und den drei Hashes im Archiv ueberein. Beide
+Binaries tragen `ProductVersion` 0.3.0. Das belegt Pipeline und Assets, nicht
+eine erneute lokale Hardware- oder Live-Azure-Abnahme.
+
 ### Weitere Nachweise
 
 - 19.11.2026: Manueller Release-Download und Start auf fremdem Rechner vom Nutzer bestaetigt; siehe auch [T-500](./T-500-qualitaetssicherung-und-akzeptanztests.md).
