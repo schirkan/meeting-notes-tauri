@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- Linting and formatting checks for TypeScript (Biome), Rust (rustfmt and Clippy) and C# (`dotnet format`), enforced by a GitHub Actions workflow on every push and pull request.
+
 ### Changed
 - Internal cleanup: removed unused error catalog, settings validators, icon paths and return values; the device and connectivity payloads each have one type definition instead of three.
 - The spec index lists every spec file, and a broken link can no longer be produced by the generated overview.

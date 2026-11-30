@@ -14,12 +14,12 @@ Diese Spezifikation ist die **Windows-Variante** von `../meeting-notes/SPEC-v0.1
 
 ---
 
-## Stand der Specs (Abgleich 28.11.2026)
+## Stand der Specs (Abgleich 30.11.2026)
 
 Die Checkboxen wurden gegen den **Code** geprueft, nicht gegen den Spec-Status:
 jeder abgehakte Punkt traegt den Beleg im Klartext (`Beleg: …`), jeder offene
-Punkt nennt den konkreten Grund (`- **offen**: …`). Ergebnis: **47 Specs** als
-`umgesetzt` bzw. `teils umgesetzt` markiert, **23 offene Punkte in 14 Specs**.
+Punkt nennt den konkreten Grund (`- **offen**: …`). Ergebnis: **48 Specs** als
+`umgesetzt` bzw. `teils umgesetzt` markiert, **22 offene Punkte in 13 Specs**.
 Vorher waren ueber 70 Checkboxen offen, obwohl die Funktion ueberwiegend fertig
 und verifiziert war - die Specs sind jetzt mit dem Stand der Implementierung
 deckungsgleich.
@@ -45,14 +45,13 @@ _Dieser Abschnitt wird von `npm run docs:specs` aus den Spec-Dateien erzeugt._
 | T-524 | Clean-Machine-Nachweis am getrimmten Portable-ZIP: kein Azure-Konto oder Key, dokumentierte Wi… |
 | T-525 | Reales Mikrofon und Loopback zusammen aufnehmen; Synchronitaet und automatisches Stoppen am Me… |
 
-### Offen als bewusste Entscheidung (9 Punkte)
+### Offen als bewusste Entscheidung (8 Punkte)
 
 | Spec | Punkt | Warum offen |
 |---|---|---|
 | T-101 | `npm run tauri build` produziert eine MSI- oder NSIS-Installer-Datei. | Installer (MSI/NSIS) wurden bewusst nicht gebaut; der Lieferweg ist die Portable-Distribution (siehe README). |
 | T-203 | Smoke-Test: 48-kHz-Stereo-Input führt zu korrektem 16-kHz-Mono-Output… | Der Stichprobentest ist implementiert (`ResamplingValidation`: 48-kHz-Stereo-Ton → 16-kHz-Mono, Länge, Pegel, Übersteuerung, Drop… |
 | T-501 | Reproduzierbarer WebDriver-End-to-End-Test mit App-Start, `start_reco… | Der Nutzer bestaetigte am 28.11.2026 den Ablauf fuer das Azure Speech SDK. Ein WebDriver-Skript oder ein Laufprotokoll fuer die A… |
-| T-503 | `npm run lint` (sofern konfiguriert) ist grün | kein Lint-Setup im Projekt. |
 | T-513 | Stille-Timer mit echten Mikrofon- und Loopback-Quellen bei verborgene… | erfordert interaktive Windows- und Audio-Abnahme. |
 | T-513 | Ein normales Podcast-Playback loest **keinen** Auto-Start aus. | Fuer die Gegenprobe am Zielrechner liegt kein Ergebnis vor. |
 | T-513 | Fenster-/Applikations-Fallback nur bei nachgewiesenem Bedarf ergaenze… | Der Nutzer bestaetigte am 28.11.2026, dass Teams funktioniert. Fuer den bestaetigten Teams-Fall ist kein Fallback noetig; daraus… |
@@ -235,6 +234,13 @@ Eine portable, unsignierte Windows-Anwendung fuer Live-Transkripte und lokale Au
   - Dev: `build.rs` publiziert Sidecar automatisch, danach Start durch Tauri.
   - Portable: `npm run tauri -- build --no-bundle`, nach Erfolg `npm run dist:portable` und `npm run test:smoke`; gesamter Ordner erforderlich, nicht nur Haupt-EXE.
 
+## 8.2 Lint und Formatierung (T-526)
+
+- TypeScript: `npm run lint` (Biome) und `npm run typecheck` (`tsc --noEmit` mit `strict`, `noUnusedLocals`, `noUnusedParameters`).
+- Rust: `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`, `cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` und `cargo test --locked --manifest-path src-tauri/Cargo.toml`.
+- C#: `dotnet format sidecar/MeetingNotes.Sidecar.csproj --verify-no-changes` und `dotnet build sidecar/MeetingNotes.Sidecar.csproj -c Release`.
+- Die Pruefungen laufen bei jedem Push auf `main` und jedem Pull Request in `.github/workflows/ci.yml` und als Gate im Release-Workflow. Details: [T-526](./specs/T-526-lint-tooling-und-formatierung.md).
+
 ## 9. Nicht-Ziele
 - Code-Signing
 - Plattformübergreifende Unterstützung (macOS/Linux) — siehe `DECISIONS.md → AD-005`
@@ -245,9 +251,10 @@ Eine portable, unsignierte Windows-Anwendung fuer Live-Transkripte und lokale Au
 
 ### Release-Pipeline (T-515)
 
-Jede Veroeffentlichung laeuft ueber GitHub Actions. Normale Branch-Pushes und Pull Requests starten keinen Build:
+Jede Veroeffentlichung laeuft ueber GitHub Actions. Normale Branch-Pushes und Pull Requests starten keinen Release-Build, aber die Pruefungen in `.github/workflows/ci.yml`:
 
-- **Release** baut bei `v*`-Tag-Push oder manuellem Start das angegebene Tag. Typecheck, Node-Tests, Smoke und Deployment-Pruefung laufen vor der Veroeffentlichung von `MeetingNotes-v<version>-win-x64.zip` und `SHA256SUMS.txt`.
+- **Release** baut bei `v*`-Tag-Push oder manuellem Start das angegebene Tag. Typecheck, Node-Tests, Lint, Formatpruefung, Smoke und Deployment-Pruefung laufen vor der Veroeffentlichung von `MeetingNotes-v<version>-win-x64.zip` und `SHA256SUMS.txt`.
+- **CI** prueft bei jedem Push auf `main` und jedem Pull Request alle drei Sprachversionen: Biome und `tsc` mit den Node-Tests, rustfmt und Clippy mit `cargo test`, `dotnet format` mit `dotnet build`. Siehe [T-526](./specs/T-526-lint-tooling-und-formatierung.md).
 - Spec-Konsistenz, Rust-Tests und C#-Sidecar-Validierung laufen separat lokal.
 
 Details: [T-515](./specs/T-515-github-actions-pipeline-und-release.md).
@@ -357,3 +364,4 @@ generierte Uebersicht im Abschnitt **Stand der Specs** fasst offene Punkte zusam
 - [T-510: Clean-Machine-Deployment](./specs/T-510-clean-machine-deployment-windows-11.md)
 - [T-515: GitHub-Actions und Release](./specs/T-515-github-actions-pipeline-und-release.md)
 - [T-519: Echo cancellation (Alpha) – Hardware-Abnahme](./specs/T-519-echo-cancellation-alpha-abnahme.md)
+- [T-526: Lint-Tooling und Formatierung](./specs/T-526-lint-tooling-und-formatierung.md)

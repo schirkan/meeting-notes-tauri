@@ -122,7 +122,10 @@ Kein automatischer Reconnect mit neuer Azure-Sitzung. Siehe [T-201](./specs/T-20
 |---|---|
 | Renderer entwickeln | `npm run tauri -- dev` |
 | Typecheck / Node-Regressionen | `npm run typecheck` / `npm run test:unit` |
+| TypeScript-Lint | `npm run lint` (Biome) |
 | Rust-Tests | `cargo test --manifest-path src-tauri\Cargo.toml` |
+| Rust-Format / Rust-Lint | `cargo fmt --manifest-path src-tauri\Cargo.toml -- --check` / `cargo clippy --locked --manifest-path src-tauri\Cargo.toml --all-targets -- -D warnings` |
+| C#-Format / C#-Build | `dotnet format sidecar\MeetingNotes.Sidecar.csproj --verify-no-changes` / `dotnet build sidecar\MeetingNotes.Sidecar.csproj -c Release` |
 | C#-Validierung | `npm run test:sidecar` |
 | Spec-Uebersicht / Konsistenz | `npm run docs:specs` / `npm run check:specs` |
 | Gesamtpruefung inkl. Release und Portable | `npm run verify -- --full` |
@@ -130,7 +133,7 @@ Kein automatischer Reconnect mit neuer Azure-Sitzung. Siehe [T-201](./specs/T-20
 `cargo build --release` ist nur ein Compile-Check: der Auslieferungsweg muss
 `npm run tauri -- build --no-bundle` verwenden, damit Renderer-Assets eingebettet
 sind. Danach Portable packen und Smoke/Deployment pruefen; der Gesamtpruefer
-erledigt diese Reihenfolge. Rust-Tests separat ausfuehren.
+erledigt diese Reihenfolge. Rust-Tests laufen in der CI mit, `npm run verify` deckt sie nicht ab.
 
 Hardware-, Azure-, native UI- und Clean-Machine-Abnahmen nicht durch Unit-Tests
 oder Renderer-Screenshots als bestanden ausweisen. Verfuegbarkeit von Desktop,
@@ -148,6 +151,8 @@ Offene Abnahmen und Messverfahren: [T-500](./specs/T-500-qualitaetssicherung-und
   Abnahmen stehen in den Specs; groessere Umsetzungen werden im Workboard verfolgt.
 
 ## Workboard
+
+- Lint-Tooling fuer TypeScript, Rust und C#: `08e1abd8-2144-4b64-8e8e-356b385aa47a`.
 
 - Code- und Doku-Review mit Vereinfachungs-Refactoring: `e5ad3537-aa15-43af-8619-4d19cdf93688`.
 
@@ -168,9 +173,11 @@ Offene Abnahmen und Messverfahren: [T-500](./specs/T-500-qualitaetssicherung-und
 
 ## CI/CD
 
-- **Plattform:** GitHub Actions; `.github/workflows/release.yml`.
-- **Trigger:** `v*`-Tag-Push oder manueller `workflow_dispatch`; keine normalen
-  Push-/PR-Builds.
+- **Plattform:** GitHub Actions; `.github/workflows/ci.yml` (Pruefungen) und
+  `.github/workflows/release.yml` (Veroeffentlichung).
+- **Trigger:** `ci.yml` bei jedem Push auf `main` und bei jedem Pull Request;
+  `release.yml` bei `v*`-Tag-Push oder manuellem `workflow_dispatch`.
 - **Build/Output:** Tauri-App mit self-contained C#-Sidecar, Portable-ZIP und
   `SHA256SUMS.txt` als GitHub-Release-Assets.
 - **Release-Belege:** [T-515](./specs/T-515-github-actions-pipeline-und-release.md#release-v019-25112026).
+- **Lint- und Formatpruefung:** [T-526](./specs/T-526-lint-tooling-und-formatierung.md).

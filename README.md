@@ -213,6 +213,26 @@ npm run tauri -- dev
 During development, the personal configuration lives in the repository root.
 See the [example configuration](./MeetingNotes.config.example.json) for the file format.
 
+### Linting and formatting
+
+Every push to `main` and every pull request is checked by GitHub Actions. The same
+commands run locally:
+
+| Language | Command |
+|---|---|
+| TypeScript | `npm run lint` (Biome) |
+| TypeScript | `npm run typecheck` (`tsc --noEmit`, strict) |
+| Rust | `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` |
+| Rust | `cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` |
+| Rust | `cargo test --locked --manifest-path src-tauri/Cargo.toml` |
+| C# | `dotnet format sidecar/MeetingNotes.Sidecar.csproj --verify-no-changes` |
+| C# | `dotnet build sidecar/MeetingNotes.Sidecar.csproj -c Release` |
+
+`npm run lint:fix` applies the automatic fixes. Rust and C# formatting is
+enforced; TypeScript formatting is not, because the project has no formatter
+standard and switching every file to one would change the code without changing
+its behavior. Details in [T-526](./specs/T-526-lint-tooling-und-formatierung.md).
+
 ### Build a portable distribution
 
 Close the running app and back up any personal configuration in `dist\portable`
@@ -239,9 +259,10 @@ For the native tray callback/menu/exit probe, run `npm run test:tray` on an inte
 
 ### Releases and CI
 
-GitHub Actions builds and publishes the portable releases. There is **no automatic build on push** - the workflow only runs when a release tag is pushed:
+GitHub Actions builds and publishes the portable releases. There is **no automatic release build on push** - the release workflow only runs when a release tag is pushed:
 
-- **Release** (`.github/workflows/release.yml`) runs when you push a `v*` tag. It checks out exactly that tag, runs typecheck and Node tests, builds the portable distribution, verifies it with the smoke test and the deployment check, and publishes the ZIP as a GitHub release asset together with a `SHA256SUMS.txt` file in `sha256sum` format.
+- **CI** (`.github/workflows/ci.yml`) runs on every push to `main` and on every pull request. It checks TypeScript with Biome and `tsc`, runs the Node tests, and checks Rust and C# with rustfmt, Clippy, `cargo test` and `dotnet format`.
+- **Release** (`.github/workflows/release.yml`) runs when you push a `v*` tag. It checks out exactly that tag, runs typecheck, Node tests, lint and format checks, builds the portable distribution, verifies it with the smoke test and the deployment check, and publishes the ZIP as a GitHub release asset together with a `SHA256SUMS.txt` file in `sha256sum` format.
 - A missing release can be published later without moving the tag via **Run workflow** with the `tag` input.
 
 ```powershell
@@ -249,8 +270,9 @@ git tag v0.1.3
 git push origin v0.1.3
 ```
 
-The workflow skips C# sidecar validation, which needs real audio hardware. Run
-the Rust tests and spec consistency check locally as well. Details in
+The workflow skips C# sidecar validation, which needs real audio hardware. The Rust
+tests and the spec consistency check run in the CI workflow; the hardware-dependent
+validation stays local. Details in
 [T-515](./specs/T-515-github-actions-pipeline-und-release.md).
 
 For technical details and outstanding checks, see the [specification](./SPEC.md),
