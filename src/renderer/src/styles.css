@@ -232,7 +232,7 @@ summary::-webkit-details-marker { display: none; }
 .cost-dialog-content { display: grid; gap: 14px; }
 .cost-model { border: 1px solid var(--line); border-radius: 9px; padding: 12px 14px; }
 .cost-model h3 { margin: 0 0 6px; font-size: 13px; }
-.cost-model-summary { margin: 0 0 8px; }
+.cost-model-price { margin: 0 0 8px; font-weight: 600; }
 .cost-model ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .cost-model li { color: var(--muted); }
 .cost-dialog-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; }

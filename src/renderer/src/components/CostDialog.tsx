@@ -10,52 +10,48 @@ type CostDialogProps = {
 
 type CostEntry = {
   model: SpeechModel
-  summary: string
+  price: string
   extras: string[]
 }
 
-// No prices are hard-coded here: they depend on the region, the Azure contract
-// and the current promotions, and the app knows none of them. The dialog shows
-// what is billed and what is not, and links to the official price list.
+// Azure list prices for the region Sweden Central, read from the official
+// price list on 30.11.2026 (region Sweden Central, currency EUR). Prices depend
+// on the region and on the Azure contract, so the dialog names both.
 const COST_ENTRIES: CostEntry[] = [
   {
     model: 'standard',
-    summary: 'Azure Speech to Text. Billed by your own Azure resource per audio hour.',
+    price: 'Live €0.898/h · Files €0.324/h',
     extras: [
-      'Live: billed for the audio that is sent. Microphone and speaker loopback are separate streams, so recording both counts the meeting twice.',
-      'Files: Fast Transcription is billed for the duration of the uploaded WAV, not for the processing time.',
-      'Speaker recognition is available with this model. The price list shows whether it costs extra in your region.',
-      'Free of charges: the app itself, the local recording and the WAV files on your disk.'
+      'Speaker recognition adds €0.270/h',
+      'Microphone and speaker are billed separately',
+      'Free: app, recording, WAV files'
     ]
   },
   {
     model: 'mai-transcribe-2-streaming',
-    summary: 'Azure MAI Transcribe. Billed by your own Azure resource per audio hour, at the price of this preview model.',
+    price: 'Live and files €0.090/h',
     extras: [
-      'Preview: price, free quota and terms can change while the model is in preview.',
-      'Live: billed for the audio that is sent. Speaker recognition is not available with this model.',
-      'Files: billed for the duration of the uploaded WAV.',
-      'Whether this is cheaper than Azure Speech (standard) depends on your contract - the app does not claim a saving.'
+      'Promo price until 31.12.2026',
+      'No speaker recognition',
+      'Files use the Fast Transcription API'
     ]
   },
   {
     model: 'windows-sapi',
-    summary: 'No Azure charges. The recognition runs on the local Windows speech engine.',
+    price: '€0.00/h',
     extras: [
-      'Local: no audio leaves the machine and no Azure usage is billed.',
-      'Files: local transcription of your WAV files, also without Azure.',
-      'No speaker recognition, and the quality is clearly weaker than Azure.',
-      'Needs a Windows speech engine on the machine.'
+      'Runs on the machine, no Azure usage',
+      'Files are transcribed locally too',
+      'No speaker recognition, lower quality'
     ]
   },
   {
     model: 'web-speech',
-    summary: 'No Azure charges. WebView2 may send microphone audio to its online speech service.',
+    price: '€0.00/h Azure',
     extras: [
-      'Live only: no transcription of files.',
-      'No speaker recognition.',
-      'No Azure bill, but microphone audio can leave the machine.',
-      'Availability depends on the WebView2 runtime and on the browser service.'
+      'Live only, no files',
+      'Audio can go to the browser service',
+      'No speaker recognition'
     ]
   }
 ]
@@ -64,16 +60,16 @@ export function CostDialog({ isOpen, onClose, onOpenPricing }: CostDialogProps) 
   return (
     <SettingsDialog isOpen={isOpen} onClose={onClose} title="Cost per model" scrollable className="cost-dialog"
       footer={<div className="cost-dialog-footer">
-        <p className="meta">Prices change and depend on your region and your Azure contract. This overview shows what is billed, not your invoice.</p>
+        <p className="meta">Azure list prices, Sweden Central, 30.11.2026. Your contract may differ.</p>
         <button type="button" className="secondary-button" onClick={() => void onOpenPricing()}>Open Azure pricing</button>
       </div>}
     >
       <div className="cost-dialog-content">
-        <p className="meta">Meeting Notes is free (MIT). Only the Azure models cause charges, and your own Azure resource is billed for them.</p>
+        <p className="meta">Meeting Notes is free (MIT). Azure prices per audio hour, billed on your own Azure resource.</p>
         {COST_ENTRIES.map((entry) => (
           <section key={entry.model} className="cost-model" aria-labelledby={`cost-model-${entry.model}`}>
             <h3 id={`cost-model-${entry.model}`}>{LIVE_MODELS[entry.model].label}</h3>
-            <p className="cost-model-summary">{entry.summary}</p>
+            <p className="cost-model-price">{entry.price}</p>
             <ul>
               {entry.extras.map((extra) => <li key={extra}>{extra}</li>)}
             </ul>

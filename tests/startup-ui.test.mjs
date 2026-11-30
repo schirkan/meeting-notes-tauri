@@ -367,6 +367,12 @@ test('Cost per model shows every model with its extras and opens the Azure prici
     ])
     // Every model carries its own extras, and the models are stacked.
     assert.ok(await models.locator('li').count() >= 12)
+    // The dialog names the region and shows the list prices in Euro.
+    const dialogText = await dialog.innerText()
+    assert.match(dialogText, /Sweden Central/)
+    assert.match(dialogText, /Live €0\.898\/h/)
+    assert.match(dialogText, /Live and files €0\.090\/h/)
+    assert.match(dialogText, /€0\.00\/h/)
     const boxes = await models.evaluateAll(elements => elements.map(element => element.getBoundingClientRect()))
     assert.ok(boxes.slice(1).every((box, index) => box.top >= boxes[index].bottom), 'Models are not stacked')
     await dialog.getByRole('button', { name: 'Open Azure pricing' }).click()
