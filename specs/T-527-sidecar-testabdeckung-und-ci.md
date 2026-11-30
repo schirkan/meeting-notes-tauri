@@ -54,6 +54,14 @@ pauschales "gruen", und lokal mit Mikrofon aendert sich nichts.
   zeitweise fehl - er las den Text nach dem naechsten Sekundentick. Der Test
   friert jetzt die Basisuhr ein; der angezeigte Wert ist damit unabhaengig von
   der Last des Runners.
+- **Die Uhr muss vor dem Mount eingefroren sein**: Ein spaeteres Einfrieren
+  genuegt nicht. Die App merkt sich den Zeitpunkt der letzten Audioaktivitaet
+  vor dem Freeze; die Countdown-Frist entsteht dann aus zwei verschiedenen
+  Uhren und zeigt 59 s oder 61 s statt 60 s. Der Freeze gehoert deshalb in
+  das Init-Script des Testharness, also vor dem Start der App. Beleg:
+  `tests/startup-ui.test.mjs`, `freezeSilenceClock` im Init-Script; CI-Lauf
+  `46376155980` (30.11.2026) zeigte genau diesen Fehler mit "61s", nach dem
+  Fix laufen beide Silence-Tests wiederholt gruen.
 
 ## Verifikation
 - `npm run test:sidecar` - 746 Assertions, Exitcode 0

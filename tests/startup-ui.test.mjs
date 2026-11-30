@@ -38,6 +38,15 @@ async function openApp(options) {
     body: ''
   }))
   await page.addInitScript((input) => {
+    if (input.freezeSilenceClock) {
+      // The silence countdown must not depend on how quickly the runner reads
+      // the text, so the clock is frozen before the app mounts. The test moves
+      // the clock with window.silenceClockOffset.
+      const realNow = performance.now.bind(performance)
+      const frozen = realNow()
+      window.silenceClockOffset = 0
+      Object.defineProperty(performance, 'now', { value: () => frozen + window.silenceClockOffset })
+    }
     if (input.webSpeech) {
       window.SpeechRecognition = class {
         start() {
@@ -2215,18 +2224,12 @@ test('Follow appears only after manual scrolling and resumes automatic following
 test('silence warning cancels on audio and stops after an unanswered countdown', async () => {
   const startedAt = new Date().toISOString()
   const page = await openApp({ configState: { exists: true, path: 'test-config', config: validConfig },
-    running: true, startedAt, autoStart: { stopOnSilence: true, silenceMinutes: 1 } })
+    running: true, startedAt, freezeSilenceClock: true, autoStart: { stopOnSilence: true, silenceMinutes: 1 } })
   try {
     await page.getByRole('button', { name: 'Stop', exact: true }).waitFor()
-    await page.evaluate(() => {
-      const now = performance.now.bind(performance)
-      // The countdown ticks once per second. A frozen base clock keeps the
-      // displayed seconds stable, so the assertion does not depend on how
-      // quickly the runner reads the text.
-      const frozen = now()
-      Object.defineProperty(performance, 'now', { value: () => frozen + (window.silenceClockOffset ?? 0) })
-      window.silenceClockOffset = 60_000
-    })
+    // The clock is frozen before the app mounts; move it past the silence
+    // threshold so the warning starts.
+    await page.evaluate(() => { window.silenceClockOffset = 60_000 })
     const warning = page.locator('.silence-warning')
     await warning.waitFor()
     assert.match(await warning.innerText(), /stop in 60s/)
@@ -2248,21 +2251,15 @@ test('silence warning cancels on audio and stops after an unanswered countdown',
 
 test('silence countdown waits for foreground IPC and a modal-free warning the user can act on', async () => {
   const page = await openApp({ configState: { exists: true, path: 'test-config', config: validConfig },
-    running: true, deferSilenceWarning: true, autoStart: { stopOnSilence: true, silenceMinutes: 1 } })
+    running: true, deferSilenceWarning: true, freezeSilenceClock: true, autoStart: { stopOnSilence: true, silenceMinutes: 1 } })
   try {
     const openSettings = page.getByRole('button', { name: 'Open settings dialog' })
     await openSettings.click()
     const settings = page.getByRole('dialog', { name: 'Settings', exact: true })
     const warning = page.locator('.silence-warning')
     await settings.waitFor()
-    await page.evaluate(() => {
-      const now = performance.now.bind(performance)
-      // Frozen base clock, see above: the countdown value must not depend on
-      // the timing of the test runner.
-      const frozen = now()
-      window.silenceClockOffset = 150_000
-      Object.defineProperty(performance, 'now', { value: () => frozen + window.silenceClockOffset })
-    })
+    // Frozen clock, see above: move it past the silence threshold.
+    await page.evaluate(() => { window.silenceClockOffset = 150_000 })
     await page.waitForTimeout(1100)
     assert.deepEqual(await page.evaluate(() => [window.silenceWarningCalls, window.lastStopCalled]), [undefined, undefined])
     assert.equal(await warning.isVisible(), false)
