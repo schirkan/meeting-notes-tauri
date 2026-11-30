@@ -1,7 +1,7 @@
 # T-527: Sidecar-Testabdeckung und ihre Durchsetzung in der CI
 
 ## Kontext
-Status: teils umgesetzt (1 Punkt offen)
+Status: umgesetzt
 Prioritaet: medium
 Abhaengigkeiten: T-515, T-526
 
@@ -29,8 +29,8 @@ pauschales "gruen", und lokal mit Mikrofon aendert sich nichts.
 ## Done When
 - [x] **Bestandsaufnahme**: Die drei Testebenen sind benannt und ihre Umfaenge gemessen. Beleg: `sidecar/Validation/` mit `Program.cs` und neun Validierungsdateien; `npm run test:sidecar` meldet "PASS: 746 sidecar assertions", `npm run test:sidecar:published` meldet "PASS: 759 sidecar assertions"; beide Laeufe enden mit Exitcode 0.
 - [x] **Geraeteproben sind optional**: Fehlt ein Capture-Endpoint, ueberspringt der Lauf die Mikrofonproben mit einer SKIPPED-Meldung, statt fehlzuschlagen. Beleg: `sidecar/Validation/Program.cs` mit `HasCaptureDevice()`; simulierter Lauf ohne Geraet: "PASS: 730 sidecar assertions (local proxy; microphone-session probes skipped (no capture endpoint))", Exitcode 0; mit Mikrofon unveraendert 746 Assertions.
-- [x] **CI-Job**: `ci.yml` prueft das Sidecar bei jedem Push auf `main` und jedem Pull Request - einmal gegen die Quellen, einmal gegen das publizierte Binary. Beleg: `.github/workflows/ci.yml`, Job `sidecar` mit den Schritten "Sidecar validation (source)", "Publish the sidecar", "Sidecar validation (published binary)".
-- [ ] **Release-Gatter**: Das Sidecar-Binary, das im ZIP landet, wird vor der Veroeffentlichung gegen dieselben Assertions geprueft. - **offen**: Der Schritt ist eingebaut (`.github/workflows/release.yml`, Schritt "Sidecar validation (published binary)" nach dem Tauri-Build), der Nachweis folgt mit dem ersten gruenen Lauf.
+- [x] **CI-Job**: `ci.yml` prueft das Sidecar bei jedem Push auf `main` und jedem Pull Request - einmal gegen die Quellen, einmal gegen das publizierte Binary. Beleg: `.github/workflows/ci.yml`, Job `sidecar` mit den Schritten "Sidecar validation (source)", "Publish the sidecar", "Sidecar validation (published binary)"; GitHub-Actions-Lauf `46365362719` vom 30.11.2026 ist gruen (2m27s fuer den Job).
+- [x] **Release-Gatter**: Das Sidecar-Binary, das im ZIP landet, wird vor der Veroeffentlichung gegen dieselben Assertions geprueft. Beleg: `.github/workflows/release.yml`, Schritt "Sidecar validation (published binary)" direkt nach dem Tauri-Build; der Job `sidecar` im CI-Lauf `46365362719` fuehrt denselben Befehl gegen das publizierte Binary aus.
 - [x] **Doku**: Der Testbestand und seine Grenzen sind in `README.md`, `AGENTS.md` und `CHANGELOG.md` beschrieben. Beleg: `README.md` (Abschnitt "Releases and CI"), `AGENTS.md` (Produktstand, Befehlstabelle, CI/CD), `CHANGELOG.md` (Unreleased).
 
 ## Approach

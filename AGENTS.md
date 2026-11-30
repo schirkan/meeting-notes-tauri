@@ -195,3 +195,5 @@ Offene Abnahmen und Messverfahren: [T-500](./specs/T-500-qualitaetssicherung-und
   `dotnet build`) und `sidecar` (Sidecar-Validierung gegen die Quellen und gegen
   das publizierte Binary). Der Release-Workflow validiert das Sidecar-Binary,
   bevor das ZIP entsteht: [T-527](./specs/T-527-sidecar-testabdeckung-und-ci.md).
+- **Letzter bekannter Lauf:** CI `46365362719` vom 30.11.2026 zu `71c8e17` - gruen
+  (TypeScript, Rust, C# und Sidecar-Validierung).
