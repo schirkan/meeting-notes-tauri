@@ -126,6 +126,10 @@ Kein automatischer Reconnect mit neuer Azure-Sitzung. Siehe [T-201](./specs/T-20
 | Rust-Tests | `cargo test --manifest-path src-tauri\Cargo.toml` |
 | Rust-Format / Rust-Lint | `cargo fmt --manifest-path src-tauri\Cargo.toml -- --check` / `cargo clippy --locked --manifest-path src-tauri\Cargo.toml --all-targets -- -D warnings` |
 | C#-Format / C#-Build | `dotnet format sidecar\MeetingNotes.Sidecar.csproj --verify-no-changes` / `dotnet build sidecar\MeetingNotes.Sidecar.csproj -c Release` |
+
+Die CI und der Release-Workflow nutzen Rust 1.96.0. Nach einem Update der lokalen
+Toolchain den Pin in `.github/workflows/` mitziehen, sonst prueft die CI eine
+andere Version als die lokale.
 | C#-Validierung | `npm run test:sidecar` |
 | Spec-Uebersicht / Konsistenz | `npm run docs:specs` / `npm run check:specs` |
 | Gesamtpruefung inkl. Release und Portable | `npm run verify -- --full` |

@@ -119,7 +119,7 @@ fn indicator_icon(
         RecordingIndicator::Paused => [255_u16, 200, 40],
     };
     let mut rgba = icon.rgba().to_vec();
-    for pixel in rgba.chunks_exact_mut(4) {
+    for pixel in rgba.as_chunks_mut::<4>().0 {
         if pixel[3] == 0 {
             continue;
         }

@@ -51,7 +51,7 @@ jobs:
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: stable-x86_64-pc-windows-msvc
+          toolchain: 1.96.0-x86_64-pc-windows-msvc
           components: rustfmt, clippy
 
       - name: Cache cargo

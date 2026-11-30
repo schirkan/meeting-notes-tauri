@@ -29,7 +29,7 @@ Verhaltensaenderung geaendert. Das ist bewusst entschieden und in `biome.json`
 ## Done When
 - [x] **TypeScript-Lint**: `npm run lint` laeuft mit Biome 2.6.9 und ist gruen. Beleg: `biome.json`, `package.json` (Skript `lint`); `npx biome lint .` meldet "Checked 47 files ... No fixes applied" ohne Befund. Die Befunde des ersten Laufs (ungenutzte Importe und Parameter, `any`-Variablen, Index als React-Key, Non-Null-Assertion, Regex mit zwei Leerzeichen, unnoetiger Leer-Export) sind im Code behoben, nicht durch Abschalten der Regeln.
 - [x] **TypeScript-Typpruefung**: `npm run typecheck` meldet mit `strict`, `noUnusedLocals` und `noUnusedParameters` keine Fehler. Beleg: `tsconfig.json` (drei zusaetzliche Optionen); `npx tsc --noEmit` Exitcode 0.
-- [x] **Rust-Clippy**: `cargo clippy --locked --manifest-path src-tauri\Cargo.toml --all-targets -- -D warnings` ist gruen. Beleg: die acht Befunde - unnoetige Borrows in `commands.rs` und `connectivity.rs`, `assert_eq!` mit Literal-Bool, manueller Bereichscheck in `latency.rs`, `Default` von Hand in `settings.rs`, manuelles `is_multiple_of` in `state.rs`, Testmodul vor Code in `sidecar.rs` - sind behoben; Clippy laeuft danach mit Exitcode 0 durch.
+- [x] **Rust-Clippy**: `cargo clippy --locked --manifest-path src-tauri\Cargo.toml --all-targets -- -D warnings` ist gruen. Beleg: die acht Befunde - unnoetige Borrows in `commands.rs` und `connectivity.rs`, `assert_eq!` mit Literal-Bool, manueller Bereichscheck in `latency.rs`, `Default` von Hand in `settings.rs`, manuelles `is_multiple_of` in `state.rs`, Testmodul vor Code in `sidecar.rs` - sind behoben. Ein neunter Befund kam erst aus der CI: Clippy 1.100 meldet `chunks_exact_mut` mit konstanter Chunk-Groesse in `tray.rs`; dort steht jetzt `as_chunks_mut::<4>().0`.
 - [x] **Rust-Formatierung**: `cargo fmt --manifest-path src-tauri\Cargo.toml -- --check` ist gruen. Beleg: die Normalisierung der 13 betroffenen Dateien liegt in einem eigenen Commit, damit die inhaltlichen Clippy-Korrekturen sichtbar bleiben.
 - [x] **C#-Formatierung**: `dotnet format sidecar\MeetingNotes.Sidecar.csproj --verify-no-changes` und dieselbe Pruefung fuer das Validation-Projekt sind gruen. Beleg: `.editorconfig` (4 Leerzeichen fuer `.cs`, utf-8, finaler Zeilenumbruch, kein Trailing Whitespace); die neun Whitespace-Befunde - zwei in `SpeechConnectivityDiagnostic.cs`, sieben in `StereoAudioMux.cs` - sind behoben, ebenso die Befunde in `sidecar/Validation/`.
 - [x] **CI-Gatter**: `.github/workflows/ci.yml` prueft bei jedem Push auf `main` und jedem Pull Request TypeScript (Biome, `tsc`, Node-Tests), Rust (rustfmt, Clippy, `cargo test`) und C# (`dotnet format`, `dotnet build`). Beleg: Workflow mit den Jobs `node`, `rust` und `csharp`.
@@ -52,6 +52,10 @@ Verhaltensaenderung geaendert. Das ist bewusst entschieden und in `biome.json`
 - **`.editorconfig` minimal**: nur Einrueckung, Zeilenenden, utf-8 und
   Trailing Whitespace. Keine StyleCop-Regeln, kein `TreatWarningsAsErrors` - der
   Build soll warnungsfrei bleiben, ohne dass eine Stilfrage den Build stoppt.
+- **Feste Rust-Version in der CI**: Clippy fuehrt neue Regeln mit jedem Release
+  ein. CI und Release-Workflow nutzen deshalb Rust 1.96.0 - die Version, mit der
+  der Code lokal getestet ist. Ein Update der lokalen Toolchain gehoert mit dem
+  Pin in `.github/workflows/` nachgezogen zu werden.
 - **Der Rust-Job braucht das .NET SDK**: `build.rs` publiziert den Sidecar vor
   jedem Rust-Build - also auch vor `cargo test`. Der Job richtet deshalb dieselbe
   Toolchain ein wie der Release-Workflow.
