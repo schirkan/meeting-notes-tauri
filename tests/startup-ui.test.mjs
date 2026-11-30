@@ -1170,7 +1170,9 @@ test('idle settings save rapid changes in order before enabling recording', asyn
     await idle.getByRole('checkbox', { name: 'Transcribe microphone', exact: true }).check()
     await idle.getByRole('combobox', { name: 'Microphone', exact: true }).selectOption('mic-one')
     await idle.getByRole('checkbox', { name: 'Transcribe speaker loopback', exact: true }).uncheck()
-    assert.equal(await recordStart(page).isDisabled(), true)
+    // The start button stays usable while the writes are pending; the start
+    // itself waits for the queued writes.
+    assert.equal(await recordStart(page).isEnabled(), true)
     assert.equal(await page.evaluate(() => window.settingsSaveCalls.length), 1)
     for (let count = 1; count <= 4; count++) {
       await page.evaluate(() => window.pendingSettingsSaves.shift()())
@@ -1184,6 +1186,22 @@ test('idle settings save rapid changes in order before enabling recording', asyn
     assert.equal(await page.evaluate(() => window.lastSavedSettings.language), 'de-DE')
     await recordStart(page).locator('xpath=self::button[not(@disabled)]').waitFor()
     assert.equal(await page.evaluate(() => window.lastSavedConfig), undefined)
+  } finally { await page.close() }
+})
+
+test('starting waits for a pending settings write', async () => {
+  const page = await openApp({ configState: { exists: true, path: 'test-config', config: validConfig }, deferSettings: true })
+  try {
+    const idle = page.locator('.home-workflow .audio-settings-grid')
+    await idle.getByRole('checkbox', { name: 'Transcribe speaker loopback', exact: true }).uncheck()
+    await page.waitForFunction(() => (window.pendingSettingsSaves ?? []).length > 0)
+    assert.equal(await recordStart(page).isEnabled(), true)
+    await recordStart(page).click()
+    await page.waitForTimeout(100)
+    // The recording waits for the queued write instead of starting with stale settings.
+    assert.equal(await page.evaluate(() => window.lastStartCalled), undefined)
+    await page.evaluate(() => window.pendingSettingsSaves.shift()())
+    await page.waitForFunction(() => window.lastStartCalled === true)
   } finally { await page.close() }
 })
 
@@ -1328,6 +1346,32 @@ test('live recognition switches respect effective mode and autosave preferences'
     assert.equal(await interim.isChecked(), false)
   } finally { await page.close() }
 })
+
+  test('start page settings update optimistically and stay usable while the write runs', async () => {
+    const page = await openApp({ configState: { exists: true, path: 'test-config', config: validConfig }, deferSettings: true })
+    try {
+      const panel = page.locator('.home-workflow .audio-settings-grid')
+      const mic = panel.getByRole('checkbox', { name: 'Transcribe microphone', exact: true })
+      const speaker = panel.getByRole('checkbox', { name: 'Transcribe speaker loopback', exact: true })
+      const gear = page.getByRole('button', { name: 'Open settings dialog' })
+      const start = page.getByRole('button', { name: 'Start live transcription' })
+      await speaker.uncheck()
+      await page.waitForFunction(() => (window.pendingSettingsSaves ?? []).length > 0)
+      // The new value is visible right away and nothing is disabled while the
+      // write is still pending - that was the flicker on the start page.
+      assert.equal(await speaker.isChecked(), false)
+      assert.equal(await speaker.isEnabled(), true)
+      assert.equal(await mic.isEnabled(), true)
+      assert.equal(await gear.isEnabled(), true)
+      assert.equal(await start.isEnabled(), true)
+      // The write completes: the value stays and no control gets disabled.
+      await page.evaluate(() => { for (const resolve of window.pendingSettingsSaves) resolve() })
+      await page.waitForFunction(() => window.lastSavedSettings?.transcription.speaker === false)
+      assert.equal(await speaker.isChecked(), false)
+      assert.equal(await speaker.isEnabled(), true)
+      assert.equal(await gear.isEnabled(), true)
+    } finally { await page.close() }
+  })
 
   test('microphone transcription toggles independently in the idle panel', async () => {
     const page = await openApp({ configState: { exists: true, path: 'test-config', config: validConfig } })

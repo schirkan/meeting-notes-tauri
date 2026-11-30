@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- The start page no longer flickers when a setting changes. The controls stay enabled while the write runs, the new value is visible immediately, and the recording still waits for the pending write before it starts.
+
 ## v0.3.0 - 2026-11-30
 
 ### Added

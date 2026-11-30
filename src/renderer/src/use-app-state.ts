@@ -833,8 +833,11 @@ export function useAppState(aboutOpen: boolean) {
         const saved = normalizeUserSettings(await window.transcriptApi.saveSettings(next))
         if (revision === settingsSaveRevisionRef.current) {
           if (settingsRef.current === next) {
-            settingsRef.current = saved
-            setSettings(saved)
+            // Optimistic update: the value the user picked stays visible. The
+            // response only fills in fields that the client does not know yet.
+            const merged = { ...saved, ...next }
+            settingsRef.current = merged
+            setSettings(merged)
           }
 
           const previousError = settingsSaveErrorRef.current

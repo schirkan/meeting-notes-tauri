@@ -109,7 +109,13 @@ export function App() {
   const busy = isLoadingInitialData || isStarting || status.running || batchAction !== null
   const idle = !isLoadingInitialData && !isStarting && !status.running
   const batchBusy = batchAction !== null
-  const controlsDisabled = batchBusy || isSavingSettings
+  // The start page applies every change optimistically and the save queue
+  // writes them in order. Disabling the controls while a write is pending
+  // made the whole page flicker, so only a running batch action blocks them.
+  // The start page applies every change optimistically and the save queue
+  // writes them in order. Disabling the controls while a write is pending
+  // made the whole page flicker, so only a running batch action blocks them.
+  const controlsDisabled = batchBusy
   const startDisabled = isLoadingInitialData || !isConfigReady || controlsDisabled || settingsSaveFailed
   const showConnectionTest = draftFeatures.mode === 'live' && draftModel !== 'unsupported'
   const audioPanel = <AudioPanel statusRunning={batchBusy} batch={batch} settings={settings} devices={devices} setSettings={setIdleSettings}
