@@ -32,6 +32,23 @@ void Check(bool condition, string description)
     assertions++;
 }
 Dictionary<string, string?> Parse(params string[] args) => ArgsParser.Parse(args);
+
+// Build-Runner haben keine Audio-Hardware. Ohne Capture-Endpoint gibt es
+// keine Geraeteprobe - der Lauf wird dann uebersprungen statt rot.
+bool HasCaptureDevice()
+{
+    try
+    {
+        using var enumerator = new NAudio.CoreAudioApi.MMDeviceEnumerator();
+        using var device = enumerator.GetDefaultAudioEndpoint(NAudio.CoreAudioApi.DataFlow.Capture, NAudio.CoreAudioApi.Role.Multimedia);
+        return device is not null;
+    }
+    catch (Exception)
+    {
+        return false;
+    }
+}
+var hasCaptureDevice = HasCaptureDevice();
 if (args.Contains("--batch-only"))
 {
     await BatchAudioValidation.RunAsync(Check);
@@ -166,6 +183,8 @@ try
     // Session-Graph. Der Test oeffnet in einem FREMDEN Prozess eine
     // Capture-Sitzung - der Detektor schliesst den eigenen Prozess aus,
     // ein zweiter Prozess muss deshalb als Meeting durchkommen.
+    // Ohne Capture-Endpoint (Build-Runner) entfaellt die Geraeteprobe.
+    if (hasCaptureDevice)
     {
         var start = new ProcessStartInfo(sidecar)
         {
@@ -273,7 +292,10 @@ try
             throw;
         }
     }
-    await MeetingDetectionValidation.RunExistingSessionAsync(sidecar, Check);
+    if (hasCaptureDevice)
+        await MeetingDetectionValidation.RunExistingSessionAsync(sidecar, Check);
+    else
+        Console.WriteLine("SKIPPED: existing-session probe (no capture endpoint on this machine).");
     Check(ProxyOptions.Parse(Parse()) is null, "Direct transport by default");
     var proxy = ProxyOptions.Parse(Parse("--proxy-host", "localhost", "--proxy-port", "8080", "--proxy-username", "cli-user", "--proxy-password", "cli-password"));
     Check(proxy is { Host: "localhost", Port: 8080, Username: "cli-user", Password: "cli-password" }, "CLI proxy fallback");
@@ -385,7 +407,10 @@ try
             Check(result[0].status == "error" && result[0].detail.Contains("Timed out", StringComparison.Ordinal), "SessionStarted alone cannot make an unconnected WSS socket reachable");
     }
     finally { silentListener.Stop(); }
-    Console.WriteLine($"PASS: {assertions} sidecar assertions (local proxy and foreign microphone-session probe; no Azure credentials or audio files).");
+    var probes = hasCaptureDevice
+        ? "local proxy and foreign microphone-session probe"
+        : "local proxy; microphone-session probes skipped (no capture endpoint)";
+    Console.WriteLine($"PASS: {assertions} sidecar assertions ({probes}; no Azure credentials or audio files).");
 }
 finally
 {

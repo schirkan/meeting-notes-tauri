@@ -33,11 +33,14 @@ veroeffentlicht werden soll.
 - Die Pipeline fuehrt dieselben Skripte aus wie der lokale Weg (`npm run tauri -- build
   --no-bundle`, `npm run dist:portable`, `npm run test:smoke`, `npm run verify:deployment`),
   damit das Release-Asset dem lokalen Build entspricht.
-- Die C#-Validierung (`npm run test:sidecar`) laeuft bewusst **nicht** im Workflow: sie
-  braucht reale Audio-Hardware und einen Core-Audio-Session-Graphen. GitHub-Runner haben
-  keine Aufnahme- und keine Wiedergabegeraete; der Test wuerde dort mit
-  `CoreAudioException 0x80070490` abbrechen. Der Workflow prueft stattdessen Typecheck,
-  Node-Tests, Build, Smoke und Deployment-Pruefung - alles ohne Audio-Hardware.
+- Die C#-Validierung (`npm run test:sidecar`) laeuft seit
+  [T-527](./T-527-sidecar-testabdeckung-und-ci.md) im CI-Job `sidecar` und vor der
+  Veroeffentlichung im Release-Workflow. Zwei Proben brauchen reale Audio-Hardware und
+  einen Core-Audio-Session-Graphen; GitHub-Runner haben keine Aufnahme- und keine
+  Wiedergabegeraete, der Test wuerde dort mit `CoreAudioException 0x80070490` abbrechen.
+  Der Validierungslauf ueberspringt genau diese beiden Proben, wenn kein
+  Capture-Endpoint existiert, und prueft den Rest - Protokoll, JSON-Lines-Ereignisse,
+  Proxy-Pfad, Batch-Dispatch - ohne Audio-Hardware.
   Spec-Konsistenz und Rust-Tests werden lokal zusaetzlich ausgefuehrt; sie sind
   keine Schritte des aktuellen Release-Workflows.
 - `verify:deployment` prueft das Sidecar-Protokoll ueber `--list-devices`. Das

@@ -67,6 +67,11 @@ Aenderungschronik, historischen Build-Messungen oder Migrationsanleitungen hier 
   TLS-Zertifikatsvalidierung. Der native Firmenproxy-Pfad ist erfolgreich abgenommen;
   kein eigener WSS-Workaround erforderlich. Siehe [T-304](./specs/T-304-connectivity-diagnose-in-rust.md)
   und [T-306](./specs/T-306-proxy-aware-azure-transport.md).
+- Die Sidecar-Logik hat einen eigenen C#-Validierungslauf: 746 Assertions gegen
+  die Quellen und 759 gegen das publizierte, getrimmte Single-File-Binary. Er
+  laeuft in der CI und vor jeder Veroeffentlichung; nur die Mikrofon-Sitzungsproben
+  brauchen echte Hardware und werden ohne Capture-Endpoint uebersprungen.
+  Siehe [T-527](./specs/T-527-sidecar-testabdeckung-und-ci.md).
 
 ## Architektur und Code-Orientierung
 
@@ -126,13 +131,13 @@ Kein automatischer Reconnect mit neuer Azure-Sitzung. Siehe [T-201](./specs/T-20
 | Rust-Tests | `cargo test --manifest-path src-tauri\Cargo.toml` |
 | Rust-Format / Rust-Lint | `cargo fmt --manifest-path src-tauri\Cargo.toml -- --check` / `cargo clippy --locked --manifest-path src-tauri\Cargo.toml --all-targets -- -D warnings` |
 | C#-Format / C#-Build | `dotnet format sidecar\MeetingNotes.Sidecar.csproj --verify-no-changes` / `dotnet build sidecar\MeetingNotes.Sidecar.csproj -c Release` |
+| C#-Sidecar-Validierung | `npm run test:sidecar` (Quellen) / `npm run test:sidecar:published` (publiziertes Binary) |
+| Spec-Uebersicht / Konsistenz | `npm run docs:specs` / `npm run check:specs` |
+| Gesamtpruefung inkl. Release und Portable | `npm run verify -- --full` |
 
 Die CI und der Release-Workflow nutzen Rust 1.96.0. Nach einem Update der lokalen
 Toolchain den Pin in `.github/workflows/` mitziehen, sonst prueft die CI eine
 andere Version als die lokale.
-| C#-Validierung | `npm run test:sidecar` |
-| Spec-Uebersicht / Konsistenz | `npm run docs:specs` / `npm run check:specs` |
-| Gesamtpruefung inkl. Release und Portable | `npm run verify -- --full` |
 
 `cargo build --release` ist nur ein Compile-Check: der Auslieferungsweg muss
 `npm run tauri -- build --no-bundle` verwenden, damit Renderer-Assets eingebettet
@@ -185,3 +190,8 @@ Offene Abnahmen und Messverfahren: [T-500](./specs/T-500-qualitaetssicherung-und
   `SHA256SUMS.txt` als GitHub-Release-Assets.
 - **Release-Belege:** [T-515](./specs/T-515-github-actions-pipeline-und-release.md#release-v019-25112026).
 - **Lint- und Formatpruefung:** [T-526](./specs/T-526-lint-tooling-und-formatierung.md).
+- **Pruefungen:** `ci.yml` hat vier Jobs: `node` (Biome, `tsc`, Node-Tests),
+  `rust` (rustfmt, Clippy, `cargo test`), `csharp` (`dotnet format`,
+  `dotnet build`) und `sidecar` (Sidecar-Validierung gegen die Quellen und gegen
+  das publizierte Binary). Der Release-Workflow validiert das Sidecar-Binary,
+  bevor das ZIP entsteht: [T-527](./specs/T-527-sidecar-testabdeckung-und-ci.md).

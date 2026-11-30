@@ -72,6 +72,11 @@ jobs:
       - name: Build the Tauri app (publishes the sidecar via build.rs)
         run: npm run tauri -- build --no-bundle
 
+      # Das Binary, das im ZIP landet, wird gegen dieselben Assertions
+      # geprueft, die lokal `npm run test:sidecar:published` ausfuehrt.
+      - name: Sidecar validation (published binary)
+        run: npm run test:sidecar:published
+
       - name: Assemble the portable distribution
         run: npm run dist:portable
 

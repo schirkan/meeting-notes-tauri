@@ -4,6 +4,7 @@
 
 ### Added
 - Linting and formatting checks for TypeScript (Biome), Rust (rustfmt and Clippy) and C# (`dotnet format`), enforced by a GitHub Actions workflow on every push and pull request.
+- The C# sidecar validation now runs in CI and before every release: 746 assertions against the sources and 759 against the published single-file binary. Only the microphone-session probes need real audio hardware and are skipped without a capture device.
 
 ### Changed
 - Internal cleanup: removed unused error catalog, settings validators, icon paths and return values; the device and connectivity payloads each have one type definition instead of three.
