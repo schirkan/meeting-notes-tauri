@@ -56,3 +56,4 @@ Kostenfrage einen Klick entfernt.
 - `cargo clippy --all-targets -- -D warnings` - ohne Befund
 - `cargo test` - 65 Tests gruen
 - `npm run check:specs` - Spec-Konsistenz OK
+- GitHub-Actions-Lauf `46375731776` (30.11.2026, `4d6691c`) ist gruen: TypeScript, Rust, C#-Build und C#-Sidecar-Validierung.
