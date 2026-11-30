@@ -9,51 +9,72 @@ Die Startseite zeigt die verfuegbaren Modelle, aber nirgends steht, was sie
 kosten. Die Frage "was kostet das?" laesst sich aus der App heraus nicht
 beantworten, obwohl genau diese Frage vor dem ersten Meeting gestellt wird.
 
-**Entscheidung:** Keine festen Preise im Code. Preise haengen von Region,
-Azure-Vertrag und aktuellen Aktionen ab; die App kennt davon nichts. Der Dialog
-sagt deshalb, **was** abgerechnet wird und **was nicht**, und verweist auf die
-offizielle Azure-Preisliste. Ein Link auf die Startseite macht die
-Kostenfrage einen Klick entfernt.
+**Entscheidung (zweite Fassung, 30.11.2026):** Der Dialog nennt echte
+Azure-Listenpreise in Euro pro Audiostream fuer die Region **Sweden
+Central**, gelesen von der offiziellen Azure-Preisliste am 30.11.2026. Die
+erste Fassung enthielt bewusst keine Preise - Martin hat danach explizit
+gefordert: echte Preise, Region Sweden Central. Die Preise stehen deshalb im
+Code, mit Region und Stand in der Fusszeile, und der Button **Open Azure
+pricing** verweist auf die Preisliste fuer die eigene Region.
+
+**Grenze:** Listenpreise sind keine Rechnung. Region, Azure-Vertrag, Rabatte
+und freie Kontingente aendern den Preis. Der Dialog sagt das im Fusszeilentext
+und verlinkt die Quelle.
 
 ## Done When
-- [x] **Dialog "Cost per model"**: Ein kleiner Dialog listet die vier Modelle untereinander, jeweils mit Modellname, einer kurzen Aussage zur Abrechnung und einer Liste der Extras. Beleg: `src/renderer/src/components/CostDialog.tsx` mit `COST_ENTRIES` (standard, mai-transcribe-2-streaming, windows-sapi, web-speech); Screenshot `temp/cost-dialog.png` zeigt die Karten untereinander.
+- [x] **Dialog "Cost per model"**: Ein kleiner Dialog listet die vier Modelle untereinander, jeweils mit Modellname, einer Preiszeile und einer Liste der Extras. Beleg: `src/renderer/src/components/CostDialog.tsx` mit `COST_ENTRIES`; Screenshot `temp/cost-dialog.png`.
 - [x] **Link auf der Startseite**: Der Dialog ist von der Startseite aus erreichbar, ohne Umweg ueber die Einstellungen. Beleg: `src/renderer/src/App.tsx`, Link "Cost per model" neben den Modelloptionen; Renderer-Test `tests/startup-ui.test.mjs` prueft den Klickpfad.
-- [x] **Keine festen Preise**: Im Code steht kein Preis, kein Preis pro Stunde und keine Waehrung. Beleg: `Select-String -Path src/renderer/src/components/CostDialog.tsx -Pattern 'EUR|USD|\$|\u20ac'` findet keinen Betrag; die Aussagen beschreiben nur die Abrechnungsgrundlage.
+- [x] **Echte Preise in Euro fuer Sweden Central**: Die Preise stammen aus der offiziellen Azure-Preisliste, nicht aus Schaetzungen. Beleg: `CostDialog.tsx`: Live €0.898/h (Real-time Transcription), Files €0.324/h (Fast Transcription), Speaker recognition +€0.270/h (Diarization), Azure MAI Transcribe €0.090/h (MAI Transcribe-2, Aktionspreis bis 31.12.2026), SAPI und Web Speech €0.00/h.
+- [x] **Quelle, Region und Stand sichtbar**: Der Fusszeilentext nennt Region und Datum. Beleg: `CostDialog.tsx`, Fusszeile "Azure list prices, Sweden Central, 30.11.2026. Your contract may differ."; Renderer-Test prueft die Preise und die Regionsangabe.
+- [x] **Kurze Texte**: Die Texte sind auf Preis, Extras und eine Fusszeile reduziert. Beleg: `CostDialog.tsx` - je Modell eine Preiszeile und drei kurze Extras.
 - [x] **Link zur offiziellen Preisliste**: Der Button "Open Azure pricing" oeffnet die feste Azure-Speech-Preisliste. Beleg: `src-tauri/src/commands.rs` mit `AZURE_SPEECH_PRICING_URL` und `open_azure_pricing`; die URL ist im Rust-Teil fest verdrahtet, damit der Renderer keine beliebigen Adressen oeffnen kann.
-- [x] **Test**: Der Renderer-Test prueft die vier Modellkarten, die Stapelung, die Extras, den Aufruf der Preisliste und das Schliessen mit Escape. Beleg: `tests/startup-ui.test.mjs`, Test "Cost per model dialog"; `npm test` laeuft mit 137 Tests gruen.
-- [x] **Doku**: `README.md`, `CHANGELOG.md`, `SPEC.md` und `AGENTS.md` beschreiben den Dialog und seine Grenzen. Beleg: `README.md` (Abschnitt "Cost per model"), `CHANGELOG.md` (Unreleased/Added), `SPEC.md` (Abschnitt 5.6 und Spec-Index), `AGENTS.md` (Produktstand).
+- [x] **Test**: Der Renderer-Test prueft die vier Modellkarten, die Stapelung, die Extras, die Preise, den Aufruf der Preisliste und das Schliessen mit Escape. Beleg: `tests/startup-ui.test.mjs`, Test "Cost per model shows every model with its extras and opens the Azure pricing page".
+- [x] **Doku**: `README.md`, `CHANGELOG.md`, `SPEC.md` und `AGENTS.md` beschreiben den Dialog, die Preise und ihre Grenzen. Beleg: `README.md` (Abschnitt "Cost per model"), `CHANGELOG.md` (Unreleased/Added), `SPEC.md` (Abschnitt 5 und Spec-Index), `AGENTS.md` (Produktstand).
 
 ## Approach
-- **Kein Preis im Code**: Eine veraltete Zahl im Dialog waere schlimmer als
-  keine Zahl. Die Preisliste aendert sich ohne Vorwarnung, und zwar auch
-  regional. Der Dialog beschreibt die Abrechnungsgrundlage (Audiohoehe,
-  Gesamt, Preview) und laesst die Zahl der Preisliste.
+- **Preise aus einer Quelle, nicht geschaetzt**: Gelesen wurde die offizielle
+  Preisliste mit Region "sweden-central" und Waehrung EUR. Die Seite liefert
+  je Meter eine Preiskarte pro Region; der Dialog uebernimmt daraus die
+  Werte fuer Sweden Central.
+- **Region und Stand in die Fusszeile**: Ohne diese Angaben waere eine Zahl
+  irrefuehrend. Deshalb stehen Region, Waehrung und Datum direkt am Preis.
 - **Pro Modell eine Karte**: Untereinander statt in einer Tabelle, weil die
   Extras unterschiedlich lang sind und die Dialogbreite nicht von der
-  Tabellenbreite abhaengt. Jede Karte traegt Name, Abrechnung und Extras.
+  Tabellenbreite abhaengt.
 - **Ein Dialog, ein Aufruf**: Die Preisliste laeuft ueber einen Tauri-Befehl
   mit der im Rust-Teil fest verdrahteten URL - dasselbe Muster wie beim
   Repository-Link, aber ohne frei uebergebene Adresse.
 - **Wiederverwendung statt Sonderfall**: Der Dialog nutzt `SettingsDialog` und
   dessen Fokus-, Inert- und Escape-Verhalten. Kein zweiter Modal-Mechanismus.
 - **Sprache Englisch**: Die Oberflaeche ist englisch (T-516), die Specs sind
-  deutsch. Die Screenshots zeigen deshalb die englischen Labels.
+  deutsch.
+
+## Preistabelle (Quelle: Azure-Preisliste, 30.11.2026, Sweden Central, EUR)
+
+| Meter | Preis |
+|---|---|
+| Real-time Transcription (Live, Standard) | €0.898 / h |
+| Fast Transcription (Dateien, Standard) | €0.324 / h |
+| MAI Transcribe-2 (Live und Dateien) | €0.090 / h (Aktionspreis bis 31.12.2026) |
+| MAI Transcribe-1.5 | €0.324 / h |
+| Batch Transcription | €0.162 / h |
+| Diarization / Language ID / Pronunciation Assessment | €0.270 / h je Add-on |
+| Windows SAPI, Web Speech API | 0 € |
 
 ## Grenzen
-- Der Dialog nennt keine Preise und keine Quote. Das ist Absicht: die App
-  kennt weder Region noch Vertrag des Nutzers.
-- Die Aussage "Microphone and speaker loopback are separate streams, so
-  recording both counts the meeting twice" beschreibt die Abrechnungsgrundlage
-  der Azure-Nutzung, nicht eine Zusage ueber die Rechnung des Nutzers.
-- Web Speech API kann Mikrofonaudio an den Browserdienst senden, ohne dass
-  Azure-Azure-Nutzung entsteht. Der Dialog weist darauf hin, weil "lokal" hier
-  nicht zutrifft.
+- Listenpreis, nicht Rechnung: Vertrag, Rabatt und Freikontingent koennen
+  abweichen. Die Preisliste bleibt die Quelle.
+- Die Preise gelten fuer **Sweden Central**. In einer anderen Region gelten
+  andere Werte; der Link oeffnet die Preisliste mit der Regionsauswahl.
+- Der MAI-Preis von €0.090/h ist ein Aktionspreis bis 31.12.2026 und kann
+  danach steigen.
+- Web Speech API faellt unter Azure nicht, kann aber Mikrofonaudio an den
+  Browserdienst senden - der Dialog weist darauf hin.
 
 ## Verifikation
 - `npm run typecheck` - ohne Fehler
 - `npm run lint` (Biome) - ohne Befund
-- `npm test` - 137 Tests gruen (Node/UI, inklusive Cost-Dialog-Test)
-- `cargo clippy --all-targets -- -D warnings` - ohne Befund
-- `cargo test` - 65 Tests gruen
+- `npm test` - gruen (Node/UI, inklusive Cost-Dialog-Test)
 - `npm run check:specs` - Spec-Konsistenz OK
-- GitHub-Actions-Lauf `46375731776` (30.11.2026, `4d6691c`) ist gruen: TypeScript, Rust, C#-Build und C#-Sidecar-Validierung.
+- Preisquelle: Azure-Preisliste "Speech Model Prices", Region Sweden Central,
+  Waehrung EUR, gelesen am 30.11.2026 (Preiskarten der Seite je Region).

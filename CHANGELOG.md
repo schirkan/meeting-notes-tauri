@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Added
-- **Cost per model** on the start page: a small dialog that lists the four models one below the other with what is billed and what is not. It holds no prices, because prices depend on the region and the Azure contract, and links to the official Azure Speech pricing page.
+- **Cost per model** on the start page: a small dialog that lists the four models one below the other with the Azure list prices per audio hour for the region Sweden Central, read from the official price list on 30.11.2026, plus the extras of each model and a link to the price list.
 - Linting and formatting checks for TypeScript (Biome), Rust (rustfmt and Clippy) and C# (`dotnet format`), enforced by a GitHub Actions workflow on every push and pull request.
 - The C# sidecar validation now runs in CI and before every release: 746 assertions against the sources and 759 against the published single-file binary. Only the microphone-session probes need real audio hardware and are skipped without a capture device.
 
@@ -12,6 +12,7 @@
 - The spec index lists every spec file, and a broken link can no longer be produced by the generated overview.
 
 ### Fixed
+- Web Speech API: a failure during a recording now restarts the browser recognition instead of ending the recording. It tries three times and then stops with an error; denied microphone access, a blocked service and an unsupported language still end the recording immediately.
 - The silence countdown UI test no longer depends on how quickly the machine reads the countdown text, so it no longer fails intermittently on a loaded build runner.
 
 ## v0.2.0 - 2026-11-28

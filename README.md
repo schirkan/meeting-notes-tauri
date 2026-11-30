@@ -23,7 +23,7 @@ This README describes **v0.2.0**: the redesigned home page, local WAV recording,
 - **Connection diagnostics:** Test Azure connectivity and an optional corporate proxy from the settings dialog.
 - **Application information and diagnostics:** **About** in the three-dot menu shows the app icon, repository, author and MIT license. **Dev-Tools (F12)** toggles developer tools, as does F12. Webpage right-click menus are suppressed except in text fields and editable content; native window and tray menus are unaffected.
 - **System tray:** The tray icon turns **red while transcribing**, **yellow while paused**, and returns to its original color after stopping or a sidecar crash. Right-click it for **Show** or **Quit**. **Show** and a left double-click restore and focus the main window. **Hide from taskbar** under **General** is on by default and takes effect after saving. If the system tray cannot be initialized, the window stays on the taskbar. With **Minimize to system tray on close** enabled, closing the window keeps the app, transcription, and meeting detection running. With it disabled, closing the window quits the app even when **Hide from taskbar** is on. Closing to quit or choosing **Quit** from the tray asks for confirmation while transcription is running or paused. **Cancel** leaves the session open. Confirming **Quit** stops transcription, collects the final segments, and saves them as Markdown in the configured folder before exiting, even if **Save transcript automatically** is off. No file is written if there are no final segments. If stopping or saving fails, the app stays open. After a stop failure, choose **Quit** again to save the final text collected so far; results not received from Azure cannot be recovered. You can also export manually, and write failures are shown in the app.
-- **Cost per model:** The start page links **Cost per model**, a small dialog that lists every model with what is billed and what is not. It contains no prices - prices depend on your region, your Azure contract and current promotions - and links to the official Azure Speech pricing page instead.
+- **Cost per model:** The start page links **Cost per model**, a small dialog with the Azure list prices per audio hour for every model, region Sweden Central, as of 30.11.2026, plus the extras of each model and a link to the official price list.
 - **Automatic start and stop:** The **Transcription** settings can start the selected workflow when an allowed meeting app's Windows audio sessions become active and stop it after 3 seconds of inactivity. Both options default to on. Auto-stop only applies to the session auto-started for that meeting. Web Speech is manual only. This is an audio-session heuristic, not a definitive meeting signal.
 
 ### Record now, transcribe later
@@ -123,7 +123,7 @@ Under **Record a meeting → Transcribe live → Audio stream mode**, **Mono (se
 
 **Test connection** uses the saved live model and its options, plus the current Azure and proxy draft. It sends silence in stereo when Standard, both sources, and **Stereo (one session)** are selected. Stop recording before testing. Meetings detected during the test do not trigger a delayed auto-start; start manually afterward if the meeting is still in progress. A successful test verifies connection readiness, not channel routing, file uploads, or recognition quality.
 
-**Experimental models without Azure credentials:** Select **Windows SAPI (Experimental)** or **Web Speech API (Experimental)** under **Record a meeting → Transcription model**. Controls the selected model cannot use are disabled. Windows SAPI uses an installed Windows desktop dictation engine for the selected language and maintains separate microphone and loopback streams. Web Speech API uses the default microphone and starts only manually; it does not support loopback, device selection, auto-start or pause. WebView2 may send microphone audio to an online speech service. It can fail if the browser API is unavailable, microphone access is denied, the network is unavailable, or organizational policy blocks recognition. No model falls back to Azure. **Check model availability** does not record audio; it is not a live recognition test.
+**Experimental models without Azure credentials:** Select **Windows SAPI (Experimental)** or **Web Speech API (Experimental)** under **Record a meeting → Transcription model**. Controls the selected model cannot use are disabled. Windows SAPI uses an installed Windows desktop dictation engine for the selected language and maintains separate microphone and loopback streams. Web Speech API uses the default microphone and starts only manually; it does not support loopback, device selection, auto-start or pause. WebView2 may send microphone audio to an online speech service. It can fail if the browser API is unavailable, microphone access is denied, the network is unavailable, or organizational policy blocks recognition. A failure during a recording restarts the browser recognition instead of ending the recording; it tries three times and then stops with an error. Denied microphone access, a blocked service and an unsupported language end the recording immediately. No model falls back to Azure. **Check model availability** does not record audio; it is not a live recognition test.
 
 **Upgrading from v0.1.8:** From v0.1.9, `user.diarization` is saved as a single boolean. If speaker recognition was enabled for either source, it is enabled for all active sources after the upgrade. Back up `MeetingNotes.config.json` before upgrading. Rollback is not supported; v0.1.8 and earlier can use default user settings if given a configuration saved by v0.1.9.
 
@@ -174,12 +174,23 @@ whether audio stays local or is sent to Azure.
 
 ### Cost per model
 
-**Cost per model** on the start page lists the four models one below the other, each
-with a short billing statement and the extras that apply to it: live versus file
-transcription, speaker recognition, and what stays on the machine. The dialog
-holds no prices, because the app knows neither your region nor your Azure
-contract. **Open Azure pricing** opens the official price list:
-<https://azure.microsoft.com/pricing/details/cognitive-services/speech-services/>
+**Cost per model** on the start page lists the four models one below the other,
+each with the Azure list price per audio hour and the extras that apply to it.
+The prices are the official ones for the region **Sweden Central**, read from
+the Azure price list on 30.11.2026 and shown in Euro:
+
+| Model | Price per audio hour |
+| --- | --- |
+| Azure Speech (standard), live | €0.898 |
+| Azure Speech (standard), files | €0.324 |
+| Azure Speech (standard), speaker recognition | +€0.270 |
+| Azure MAI Transcribe (Preview) | €0.090 (promotion price until 31.12.2026) |
+| Windows SAPI | 0 € |
+| Web Speech API | 0 € |
+
+List prices are not an invoice: your region, contract, discounts and free
+quota can differ. **Open Azure pricing** opens the official price list with
+the region selector: <https://azure.microsoft.com/pricing/details/cognitive-services/speech-services/>
 
 ## 🛠️ Troubleshooting
 
