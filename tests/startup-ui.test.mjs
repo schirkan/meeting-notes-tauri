@@ -1532,7 +1532,9 @@ test('only adjacent finals with an identified speaker from the same source and s
         { text: 'Same ID different source.', source: 'speaker' },
         { text: 'Same ID different session.', source: 'speaker', sessionId: 'next-sdk-session' }
       ]
-      events.forEach((event, index) => window.emitSegment({ ...base, ...event, id: `group-${index}` }))
+      events.forEach((event, index) => {
+        window.emitSegment({ ...base, ...event, id: `group-${index}` })
+      })
     })
     await page.getByText('Same ID different session.', { exact: true }).waitFor()
     assert.deepEqual(await page.locator('.segment.final .segment-text').allTextContents(), [
@@ -1569,7 +1571,7 @@ test('more than 500 unattributed finals stay distinct in the UI, clipboard and M
     await page.getByRole('button', { name: 'Export Markdown', exact: true }).click()
     await page.waitForFunction(() => !!window.lastSavedMarkdown)
     const markdown = await page.evaluate(() => window.lastSavedMarkdown)
-    assert.match(markdown, /segments: 525\nspeakers:\n  \[\]/)
+    assert.match(markdown, /segments: 525\nspeakers:\n {2}\[\]/)
     const lines = markdown.split('\n').filter((line) => line.startsWith('- ['))
     assert.equal(lines.length, 525)
     assert.match(lines[0], /Mic: Long meeting row 0\.$/)

@@ -12,11 +12,9 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { register } from 'node:module'
-import { pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL as toUrl } from 'node:url'
-import { readFileSync, writeFileSync, unlinkSync, rmSync } from 'node:fs'
+import { readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))

@@ -57,7 +57,7 @@ export function summarize(samples) {
   const stages = {}
   for (const stage of STAGES) {
     const values = samples
-      .map((s) => (s && s.latency ? s.latency[stage.key] : undefined))
+      .map((s) => s?.latency?.[stage.key])
       .filter((v) => typeof v === 'number' && Number.isFinite(v))
     stages[stage.key] = {
       label: stage.label,
@@ -70,7 +70,7 @@ export function summarize(samples) {
     }
   }
   const totals = samples
-    .map((s) => (s && s.latency ? s.latency.totalMs : undefined))
+    .map((s) => s?.latency?.totalMs)
     .filter((v) => typeof v === 'number' && Number.isFinite(v))
   const total = {
     label: 'End-to-End (bis Tauri-Event)',

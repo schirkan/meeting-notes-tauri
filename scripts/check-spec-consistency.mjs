@@ -84,13 +84,13 @@ const expectHw = hardware.length
 const expectDl = deliberate.length
 const expectOpen = expectHw + expectDl
 const expectMarked = markedSpecs
-const check = (label, value) => {
+const check = (label) => {
   if (!section.includes(label)) problems.push('SPEC.md: ' + label + ' fehlt in der Uebersicht')
 }
-check('**' + expectMarked + ' Specs**', expectMarked)
-check('**' + expectOpen + ' offene Punkte in ', expectOpen)
-check('(' + expectHw + ' Punkte)', expectHw)
-check('(' + expectDl + ' Punkte)', expectDl)
+check('**' + expectMarked + ' Specs**')
+check('**' + expectOpen + ' offene Punkte in ')
+check('(' + expectHw + ' Punkte)')
+check('(' + expectDl + ' Punkte)')
 
 // Jede Spec-Datei muss im Spec-Index von SPEC.md verlinkt sein.
 for (const file of files) {

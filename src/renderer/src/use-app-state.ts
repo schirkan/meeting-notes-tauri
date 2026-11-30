@@ -9,12 +9,12 @@ import {
   hasIdentifiedSpeaker,
   getSpeakerIdentity
 } from './speaker-utils'
-import {
-  type AudioDeviceSnapshot,
-  type DebugLogEntry,
-  type TranscriptError,
-  type TranscriptSegment,
-  type TranscriptStatus
+import type {
+  AudioDeviceSnapshot,
+  DebugLogEntry,
+  TranscriptError,
+  TranscriptSegment,
+  TranscriptStatus
 } from '@shared/transcript-contract'
 import { type ConfigDraft, draftToConfig, isBatchSpeechEndpoint, isConfigComplete, toConfigDraft } from './config-utils'
 import type { ConnectivityResult } from './components/ConnectivityDialog'
@@ -1162,7 +1162,7 @@ export function useAppState(aboutOpen: boolean) {
       setDebugLog((previous) => [entry, ...previous].slice(0, 300))
       showError(message)
     }
-    let tracks
+    let tracks: ReturnType<typeof batchTracks>
     try {
       tracks = batchTracks(batchAudioSlots)
       if (tracks.length === 2 && tracks[0].path === tracks[1].path) throw new Error('Choose a different WAV for each audio source.')

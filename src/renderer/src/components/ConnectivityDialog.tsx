@@ -41,8 +41,8 @@ export function ConnectivityDialog({ isOpen, isTesting, kind, result, onClose }:
             <table className="connectivity-step-table">
               <thead><tr><th>Step</th><th>Status</th><th>Details</th></tr></thead>
               <tbody>
-                {result.steps.map((step, index) => (
-                  <tr key={`${step.step}-${index}`} className={`connectivity-result-step-${step.status}`}>
+                {result.steps.map((step) => (
+                  <tr key={step.step} className={`connectivity-result-step-${step.status}`}>
                     <td>{step.step}</td>
                     <td>{step.status === 'ok' ? '✓ Success' : step.status === 'warn' ? '⚠ Warning' : '✗ Error'}</td>
                     <td>{step.detail}</td>

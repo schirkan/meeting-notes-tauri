@@ -103,5 +103,3 @@ const api: TranscriptApi = {
   }
 
   ; (window as unknown as { transcriptApi: TranscriptApi }).transcriptApi = api
-
-export { }

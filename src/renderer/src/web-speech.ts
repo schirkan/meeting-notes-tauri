@@ -182,7 +182,8 @@ export class WebSpeechSession {
 
   /** Waits for finals and end, rejecting on failure or timeout. Cancels an in-flight start. */
   stop(): Promise<void> {
-    if (this.phase === 'stopping') return this.stopPromise!
+    const pendingStop = this.stopPromise
+    if (this.phase === 'stopping' && pendingStop) return pendingStop
     if (this.phase === 'starting' || this.phase === 'restarting') this.abort()
     if (this.phase !== 'listening' || !this.recognition) return Promise.resolve()
 
