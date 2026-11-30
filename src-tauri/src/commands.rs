@@ -357,7 +357,7 @@ async fn stop_recording_inner(
     for_quit: bool,
     batch_recording: Option<events::BatchRecording>,
 ) -> Result<events::TranscriptStatus, String> {
-    push_and_emit_debug(&app, &state, DebugLogEntrySource::Ipc, DebugLogEntryLevel::Info, "stop_recording called.");
+    push_and_emit_debug(app, state, DebugLogEntrySource::Ipc, DebugLogEntryLevel::Info, "stop_recording called.");
 
     let cache = app.state::<Arc<Mutex<Option<SidecarHandle>>>>();
     let (tx, rx) = tokio::sync::oneshot::channel();
@@ -870,7 +870,7 @@ mod device_deser_tests {
         assert_eq!(snap.inputs[0].name, "Mikrofon");
         assert_eq!(snap.inputs[0].flow, "input");
         assert!(snap.inputs[0].is_default);
-        assert_eq!(snap.outputs[0].is_default, false);
+        assert!(!snap.outputs[0].is_default);
         assert_eq!(snap.fetched_at_iso, "2026-06-27T22:00:00Z");
     }
 

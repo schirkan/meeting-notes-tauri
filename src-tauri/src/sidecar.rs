@@ -208,78 +208,6 @@ pub fn find_event_payload(text: &str, event_type: &str) -> Option<serde_json::Va
         .find_map(|line| event_payload(line.as_bytes(), event_type))
 }
 
-#[cfg(test)]
-mod connectivity_tests {
-    use super::*;
-
-    #[test]
-    fn transcription_arguments_preserve_sources() {
-        for mic in [true, false] {
-            for speaker in [true, false] {
-                let settings = crate::settings::TranscriptionSettings { mic, speaker, ..Default::default() };
-                let args = transcription_arguments(&settings, crate::settings::AzureSpeechModel::Standard);
-                assert_eq!(args, ["--transcription-mic".to_string(), mic.to_string(),
-                    "--transcription-speaker".to_string(), speaker.to_string()]);
-            }
-        }
-        let options: SidecarOptions = serde_json::from_str(r#"{"sampleRate":16000}"#).unwrap();
-        assert_eq!(transcription_arguments(&options.transcription, options.speech_model),
-            ["--transcription-mic", "true", "--transcription-speaker", "true"]);
-    }
-
-    #[test]
-    fn stereo_requires_standard_and_both_sources_without_changing_the_saved_preference() {
-        for (mic, speaker) in [(true, true), (true, false), (false, true)] {
-            let settings = crate::settings::TranscriptionSettings {
-                mic, speaker, audio_mode: crate::settings::AudioMode::Stereo, ..Default::default()
-            };
-            assert_eq!(transcription_arguments(&settings, crate::settings::AzureSpeechModel::Standard).ends_with(&["--audio-mode".into(), "stereo".into()]), mic && speaker);
-            assert!(!transcription_arguments(&settings, crate::settings::AzureSpeechModel::MaiTranscribe2Streaming)
-                .iter().any(|argument| argument == "--audio-mode"));
-        }
-    }
-
-    #[test]
-    fn sidecar_candidates_cover_portable_and_single_file_layouts() {
-        let dir = PathBuf::from("C:\\Apps\\MeetingNotes");
-        let candidates = sidecar_candidates(&dir, "MeetingNotes.Sidecar.exe");
-        assert_eq!(
-            candidates,
-            vec![dir.join("MeetingNotes.Sidecar.exe")]
-        );
-        assert_eq!(
-            candidates[0].file_name().and_then(|n| n.to_str()),
-            Some("MeetingNotes.Sidecar.exe")
-        );
-    }
-
-    #[test]
-    fn recognition_arguments_forward_shared_setting_and_explicit_false() {
-        let options: SidecarOptions = serde_json::from_str(r#"{"sampleRate":16000,"diarization":{"mic":false,"speaker":true},"autoLanguageDetection":false,"interimResults":false}"#).unwrap();
-        assert_eq!(recognition_arguments(options.diarization, options.auto_language_detection, options.interim_results),
-            ["--diarization-mic", "true", "--diarization-speaker", "true", "--auto-language-detection", "false", "--interim-results", "false"]);
-    }
-
-    #[test]
-    fn proxy_arguments_exclude_credentials() {
-        let proxy = crate::settings::AzureProxyConfig {
-            host: "proxy.test".into(), port: 8080,
-            username: Some("test-user".into()), password: Some("test-password".into()),
-        };
-        assert_eq!(proxy_arguments(&proxy).unwrap(),
-            vec!["--proxy-host", "proxy.test", "--proxy-port", "8080"]);
-    }
-
-    #[test]
-    fn parses_only_native_speech_diagnostic_events() {
-        let line = br#"{"type":"speech_connectivity","payload":{"reachable":true,"steps":[{"step":"speech-wss-mic","status":"ok","detail":"connected"}]}}"#;
-        let result = parse_speech_result(line).unwrap();
-        assert!(result.reachable);
-        assert_eq!(result.steps.len(), 1);
-        assert!(parse_speech_result(br#"{"type":"debug","payload":{}}"#).is_none());
-        assert!(parse_speech_result(b"not json").is_none());
-    }
-}
 
 pub async fn start<R: Runtime>(
     app: &AppHandle<R>,
@@ -431,4 +359,77 @@ pub fn resolve_sidecar_path<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, S
     Err(SidecarError::Spawn(format!(
         "The sidecar EXE '{exe}' was not found. Expected as a bundle resource or in the development publish under src-tauri/target/sidecar-publish/."
     )))
+}
+
+#[cfg(test)]
+mod connectivity_tests {
+    use super::*;
+
+    #[test]
+    fn transcription_arguments_preserve_sources() {
+        for mic in [true, false] {
+            for speaker in [true, false] {
+                let settings = crate::settings::TranscriptionSettings { mic, speaker, ..Default::default() };
+                let args = transcription_arguments(&settings, crate::settings::AzureSpeechModel::Standard);
+                assert_eq!(args, ["--transcription-mic".to_string(), mic.to_string(),
+                    "--transcription-speaker".to_string(), speaker.to_string()]);
+            }
+        }
+        let options: SidecarOptions = serde_json::from_str(r#"{"sampleRate":16000}"#).unwrap();
+        assert_eq!(transcription_arguments(&options.transcription, options.speech_model),
+            ["--transcription-mic", "true", "--transcription-speaker", "true"]);
+    }
+
+    #[test]
+    fn stereo_requires_standard_and_both_sources_without_changing_the_saved_preference() {
+        for (mic, speaker) in [(true, true), (true, false), (false, true)] {
+            let settings = crate::settings::TranscriptionSettings {
+                mic, speaker, audio_mode: crate::settings::AudioMode::Stereo, ..Default::default()
+            };
+            assert_eq!(transcription_arguments(&settings, crate::settings::AzureSpeechModel::Standard).ends_with(&["--audio-mode".into(), "stereo".into()]), mic && speaker);
+            assert!(!transcription_arguments(&settings, crate::settings::AzureSpeechModel::MaiTranscribe2Streaming)
+                .iter().any(|argument| argument == "--audio-mode"));
+        }
+    }
+
+    #[test]
+    fn sidecar_candidates_cover_portable_and_single_file_layouts() {
+        let dir = PathBuf::from("C:\\Apps\\MeetingNotes");
+        let candidates = sidecar_candidates(&dir, "MeetingNotes.Sidecar.exe");
+        assert_eq!(
+            candidates,
+            vec![dir.join("MeetingNotes.Sidecar.exe")]
+        );
+        assert_eq!(
+            candidates[0].file_name().and_then(|n| n.to_str()),
+            Some("MeetingNotes.Sidecar.exe")
+        );
+    }
+
+    #[test]
+    fn recognition_arguments_forward_shared_setting_and_explicit_false() {
+        let options: SidecarOptions = serde_json::from_str(r#"{"sampleRate":16000,"diarization":{"mic":false,"speaker":true},"autoLanguageDetection":false,"interimResults":false}"#).unwrap();
+        assert_eq!(recognition_arguments(options.diarization, options.auto_language_detection, options.interim_results),
+            ["--diarization-mic", "true", "--diarization-speaker", "true", "--auto-language-detection", "false", "--interim-results", "false"]);
+    }
+
+    #[test]
+    fn proxy_arguments_exclude_credentials() {
+        let proxy = crate::settings::AzureProxyConfig {
+            host: "proxy.test".into(), port: 8080,
+            username: Some("test-user".into()), password: Some("test-password".into()),
+        };
+        assert_eq!(proxy_arguments(&proxy).unwrap(),
+            vec!["--proxy-host", "proxy.test", "--proxy-port", "8080"]);
+    }
+
+    #[test]
+    fn parses_only_native_speech_diagnostic_events() {
+        let line = br#"{"type":"speech_connectivity","payload":{"reachable":true,"steps":[{"step":"speech-wss-mic","status":"ok","detail":"connected"}]}}"#;
+        let result = parse_speech_result(line).unwrap();
+        assert!(result.reachable);
+        assert_eq!(result.steps.len(), 1);
+        assert!(parse_speech_result(br#"{"type":"debug","payload":{}}"#).is_none());
+        assert!(parse_speech_result(b"not json").is_none());
+    }
 }

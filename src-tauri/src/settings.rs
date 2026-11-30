@@ -293,18 +293,10 @@ pub(crate) fn deserialize_diarization<'de, D: serde::Deserializer<'de>>(d: D) ->
 }
 
 /// Transcript output settings (T-506).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct TranscriptSettings {
     pub markdown_export: MarkdownExportSettings,
-}
-
-impl Default for TranscriptSettings {
-    fn default() -> Self {
-        Self {
-            markdown_export: MarkdownExportSettings::default(),
-        }
-    }
 }
 
 /// Automatic Markdown export of the transcript.

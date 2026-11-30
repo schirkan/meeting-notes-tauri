@@ -136,7 +136,7 @@ mod tests {
             .and_then(|v| v.as_f64())
             .expect("totalMs");
         assert!(
-            total >= 112.0 && total <= 400.0,
+            (112.0..=400.0).contains(&total),
             "Gesamtlatenz ausserhalb des plausiblen Bereichs: {total}"
         );
     }

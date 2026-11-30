@@ -215,7 +215,7 @@ With TLS inspection the corporate root CA must be trusted there."
 
     let mut resolved_ip: Option<std::net::IpAddr> = None;
     let dns_start = Instant::now();
-    match dns_lookup_system(&host).await {
+    match dns_lookup_system(host).await {
         Some(ip) => {
             resolved_ip = Some(ip);
             steps.push(Step {

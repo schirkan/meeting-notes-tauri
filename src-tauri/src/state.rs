@@ -68,7 +68,7 @@ impl AppState {
         let mut inner = self.inner.lock().expect("AppState mutex poisoned");
         inner.malformed_lines += 1;
         let count = inner.malformed_lines;
-        if count == 1 || count % 1000 == 0 {
+        if count == 1 || count.is_multiple_of(1000) {
             Some(count)
         } else {
             None
