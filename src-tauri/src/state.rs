@@ -91,7 +91,9 @@ impl AppState {
 
     pub fn mark_started_at(&self, requested_start: Option<&str>) -> TranscriptStatus {
         let mut inner = self.inner.lock().expect("AppState mutex poisoned");
-        let started_at = requested_start.map(str::to_owned).unwrap_or_else(|| Utc::now().to_rfc3339());
+        let started_at = requested_start
+            .map(str::to_owned)
+            .unwrap_or_else(|| Utc::now().to_rfc3339());
         inner.running = true;
         inner.paused = false;
         inner.started_at = Some(started_at.clone());
@@ -133,11 +135,19 @@ impl AppState {
     }
 
     pub fn has_stop_error(&self) -> bool {
-        self.inner.lock().expect("AppState mutex poisoned").stop_error.is_some()
+        self.inner
+            .lock()
+            .expect("AppState mutex poisoned")
+            .stop_error
+            .is_some()
     }
 
     pub fn take_stop_error(&self) -> Option<String> {
-        self.inner.lock().expect("AppState mutex poisoned").stop_error.take()
+        self.inner
+            .lock()
+            .expect("AppState mutex poisoned")
+            .stop_error
+            .take()
     }
 
     #[cfg(test)]
@@ -149,9 +159,15 @@ impl AppState {
         self.finish_recording(error, None)
     }
 
-    pub fn finish_recording(&self, error: Option<String>, recording: Option<crate::events::BatchRecording>) -> TranscriptStatus {
+    pub fn finish_recording(
+        &self,
+        error: Option<String>,
+        recording: Option<crate::events::BatchRecording>,
+    ) -> TranscriptStatus {
         let mut inner = self.inner.lock().expect("AppState mutex poisoned");
-        if error.is_some() { inner.stop_error = error; }
+        if error.is_some() {
+            inner.stop_error = error;
+        }
         inner.running = false;
         inner.paused = false;
         inner.started_at = None;
@@ -209,7 +225,10 @@ mod pause_tests {
     fn confirmed_batch_recording_uses_the_click_time() {
         let state = AppState::default();
         let click = "2026-11-27T16:25:00.321+00:00";
-        assert_eq!(state.mark_started_at(Some(click)).started_at.as_deref(), Some(click));
+        assert_eq!(
+            state.mark_started_at(Some(click)).started_at.as_deref(),
+            Some(click)
+        );
         state.mark_stopped();
         assert_ne!(state.mark_started().started_at.as_deref(), Some(click));
     }
@@ -226,29 +245,49 @@ mod pause_tests {
         let started_at = started.started_at.clone();
 
         let paused = state.mark_paused();
-        assert!(paused.running, "The recording keeps running during the pause");
+        assert!(
+            paused.running,
+            "The recording keeps running during the pause"
+        );
         assert!(paused.paused);
-        assert_eq!(paused.started_at, started_at, "The pause does not reset the start time");
+        assert_eq!(
+            paused.started_at, started_at,
+            "The pause does not reset the start time"
+        );
 
         let resumed = state.mark_resumed();
         assert!(resumed.running);
         assert!(!resumed.paused);
-        assert_eq!(resumed.started_at, started_at, "Resuming keeps the start time");
+        assert_eq!(
+            resumed.started_at, started_at,
+            "Resuming keeps the start time"
+        );
     }
 
     #[test]
     fn unclean_stop_survives_the_idle_transition_until_reported_or_restarted() {
         let state = AppState::default();
         state.mark_started();
-        assert!(!state.mark_stopped_with_error(Some("child exited".into())).running);
+        assert!(
+            !state
+                .mark_stopped_with_error(Some("child exited".into()))
+                .running
+        );
         state.mark_stopped();
         assert!(state.has_stop_error());
         assert_eq!(state.take_stop_error().as_deref(), Some("child exited"));
-        assert_eq!(state.take_stop_error(), None, "a retry can export the partial transcript");
+        assert_eq!(
+            state.take_stop_error(),
+            None,
+            "a retry can export the partial transcript"
+        );
 
         state.mark_stopped_with_error(Some("previous failure".into()));
         state.mark_started();
-        assert!(!state.has_stop_error(), "a new session must not inherit an old failure");
+        assert!(
+            !state.has_stop_error(),
+            "a new session must not inherit an old failure"
+        );
     }
 
     /// Stop beendet die Sitzung endgueltig: kein Pause-Flag, keine Startzeit.
@@ -260,7 +299,10 @@ mod pause_tests {
 
         let stopped = state.mark_stopped();
         assert!(!stopped.running);
-        assert!(!stopped.paused, "After the stop the recording is no longer paused");
+        assert!(
+            !stopped.paused,
+            "After the stop the recording is no longer paused"
+        );
         assert_eq!(stopped.started_at, None);
     }
 

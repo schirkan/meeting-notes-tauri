@@ -42,7 +42,10 @@ pub struct SidecarOptions {
     pub use_sapi: bool,
     #[serde(default)]
     pub transcription: crate::settings::TranscriptionSettings,
-    #[serde(default = "crate::settings::default_true", deserialize_with = "crate::settings::deserialize_diarization")]
+    #[serde(
+        default = "crate::settings::default_true",
+        deserialize_with = "crate::settings::deserialize_diarization"
+    )]
     pub diarization: bool,
     #[serde(default = "crate::settings::default_true")]
     pub auto_language_detection: bool,
@@ -81,42 +84,74 @@ pub struct SidecarHandle {
 }
 
 fn source_arguments(settings: &crate::settings::TranscriptionSettings) -> [String; 4] {
-    ["--transcription-mic".into(), settings.mic.to_string(),
-        "--transcription-speaker".into(), settings.speaker.to_string()]
+    [
+        "--transcription-mic".into(),
+        settings.mic.to_string(),
+        "--transcription-speaker".into(),
+        settings.speaker.to_string(),
+    ]
 }
 
-fn transcription_arguments(settings: &crate::settings::TranscriptionSettings, model: crate::settings::AzureSpeechModel) -> Vec<String> {
+fn transcription_arguments(
+    settings: &crate::settings::TranscriptionSettings,
+    model: crate::settings::AzureSpeechModel,
+) -> Vec<String> {
     let mut args = source_arguments(settings).to_vec();
     if model == crate::settings::AzureSpeechModel::Standard
-        && settings.audio_mode == crate::settings::AudioMode::Stereo && settings.mic && settings.speaker {
+        && settings.audio_mode == crate::settings::AudioMode::Stereo
+        && settings.mic
+        && settings.speaker
+    {
         args.extend(["--audio-mode".into(), "stereo".into()]);
     }
     args
 }
 
-fn recognition_arguments(diarization: bool, auto_language_detection: bool, interim_results: bool) -> [String; 8] {
-    ["--diarization-mic".into(), diarization.to_string(),
-        "--diarization-speaker".into(), diarization.to_string(),
-        "--auto-language-detection".into(), auto_language_detection.to_string(),
-        "--interim-results".into(), interim_results.to_string()]
+fn recognition_arguments(
+    diarization: bool,
+    auto_language_detection: bool,
+    interim_results: bool,
+) -> [String; 8] {
+    [
+        "--diarization-mic".into(),
+        diarization.to_string(),
+        "--diarization-speaker".into(),
+        diarization.to_string(),
+        "--auto-language-detection".into(),
+        auto_language_detection.to_string(),
+        "--interim-results".into(),
+        interim_results.to_string(),
+    ]
 }
 
 fn proxy_arguments(proxy: &crate::settings::AzureProxyConfig) -> Result<Vec<String>, SidecarError> {
     crate::connectivity::configured_proxy(proxy).map_err(SidecarError::Spawn)?;
-    Ok(vec!["--proxy-host".into(), proxy.host.trim().into(),
-        "--proxy-port".into(), proxy.port.to_string()])
+    Ok(vec![
+        "--proxy-host".into(),
+        proxy.host.trim().into(),
+        "--proxy-port".into(),
+        proxy.port.to_string(),
+    ])
 }
 
 fn apply_proxy(
     mut command: tauri_plugin_shell::process::Command,
     proxy: Option<&crate::settings::AzureProxyConfig>,
 ) -> Result<tauri_plugin_shell::process::Command, SidecarError> {
-    command = command.env("MEETING_NOTES_PROXY_USERNAME", "")
+    command = command
+        .env("MEETING_NOTES_PROXY_USERNAME", "")
         .env("MEETING_NOTES_PROXY_PASSWORD", "");
     if let Some(proxy) = proxy {
-        command = command.args(proxy_arguments(proxy)?)
-            .env("MEETING_NOTES_PROXY_USERNAME", proxy.username.as_deref().unwrap_or(""))
-            .env("MEETING_NOTES_PROXY_PASSWORD", proxy.password.as_deref().unwrap_or(""));
+        command = command
+            .args(proxy_arguments(proxy)?)
+            .env(
+                "MEETING_NOTES_PROXY_USERNAME",
+                proxy.username.as_deref().unwrap_or(""),
+            )
+            .env(
+                "MEETING_NOTES_PROXY_PASSWORD",
+                proxy.password.as_deref().unwrap_or(""),
+            );
     }
     Ok(command)
 }
@@ -136,11 +171,24 @@ pub async fn diagnose_speech<R: Runtime>(
     auto_language_detection: bool,
 ) -> Result<SpeechConnectivityResult, String> {
     let exe_path = resolve_sidecar_path(app).map_err(|e| e.to_string())?;
-    let command = app.shell().command(exe_path.to_string_lossy().as_ref())
-        .args(["--test-connectivity", "--speech-region", &config.region,
-            "--speech-model", config.model.as_str(), "--language", language])
+    let command = app
+        .shell()
+        .command(exe_path.to_string_lossy().as_ref())
+        .args([
+            "--test-connectivity",
+            "--speech-region",
+            &config.region,
+            "--speech-model",
+            config.model.as_str(),
+            "--language",
+            language,
+        ])
         .args(transcription_arguments(audio, config.model))
-        .args(recognition_arguments(diarization, auto_language_detection, config.interim_results))
+        .args(recognition_arguments(
+            diarization,
+            auto_language_detection,
+            config.interim_results,
+        ))
         .env("MEETING_NOTES_SPEECH_KEY", &config.speech_key);
     let command = if config.model == crate::settings::AzureSpeechModel::Standard {
         command.args(["--speech-endpoint", &config.endpoint])
@@ -175,16 +223,25 @@ pub async fn diagnose_speech<R: Runtime>(
                 _ => {}
             }
         }
-        let mut detail = format!("The Speech/WSS diagnostic returned no result (exit code: {exit_code:?}). {}", stderr.trim());
-        for secret in [Some(config.speech_key.as_str()),
+        let mut detail = format!(
+            "The Speech/WSS diagnostic returned no result (exit code: {exit_code:?}). {}",
+            stderr.trim()
+        );
+        for secret in [
+            Some(config.speech_key.as_str()),
             config.proxy.as_ref().and_then(|p| p.username.as_deref()),
-            config.proxy.as_ref().and_then(|p| p.password.as_deref())].into_iter().flatten() {
+            config.proxy.as_ref().and_then(|p| p.password.as_deref()),
+        ]
+        .into_iter()
+        .flatten()
+        {
             if !secret.is_empty() {
                 detail = detail.replace(secret, "[redacted]");
             }
         }
         Err(detail)
-    }).await;
+    })
+    .await;
     let _ = child.kill();
     result.map_err(|_| "Speech/WSS diagnostic: timeout after 45 s".to_string())?
 }
@@ -208,7 +265,6 @@ pub fn find_event_payload(text: &str, event_type: &str) -> Option<serde_json::Va
         .find_map(|line| event_payload(line.as_bytes(), event_type))
 }
 
-
 pub async fn start<R: Runtime>(
     app: &AppHandle<R>,
     options: SidecarOptions,
@@ -217,9 +273,17 @@ pub async fn start<R: Runtime>(
     let mut command = app.shell().command(exe_path.to_string_lossy().as_ref());
 
     let sample_rate = options.sample_rate.clamp(8000, 48000);
-    command = command.args(["--sample-rate".to_string(), sample_rate.to_string()])
-        .args(transcription_arguments(&options.transcription, options.speech_model))
-        .args(recognition_arguments(options.diarization, options.auto_language_detection, options.interim_results));
+    command = command
+        .args(["--sample-rate".to_string(), sample_rate.to_string()])
+        .args(transcription_arguments(
+            &options.transcription,
+            options.speech_model,
+        ))
+        .args(recognition_arguments(
+            options.diarization,
+            options.auto_language_detection,
+            options.interim_results,
+        ));
     if options.use_sapi {
         command = command.args(["--recognition-provider", "windows-sapi"]);
     } else {
@@ -229,7 +293,10 @@ pub async fn start<R: Runtime>(
     if let Some(language) = options.language.as_deref() {
         command = command.args(["--language".to_string(), language.into()]);
     }
-    command = command.env("MEETING_NOTES_SPEECH_KEY", options.speech_key.as_deref().unwrap_or(""));
+    command = command.env(
+        "MEETING_NOTES_SPEECH_KEY",
+        options.speech_key.as_deref().unwrap_or(""),
+    );
     if let Some(region) = options.speech_region.as_deref() {
         command = command.args(["--speech-region".to_string(), region.into()]);
     }
@@ -248,23 +315,47 @@ pub async fn start<R: Runtime>(
 }
 
 pub fn start_batch_recorder<R: Runtime>(
-    app: &AppHandle<R>, user: &crate::settings::UserSettings, directory: &Path,
-    prefix: &str, start_ms: i64,
+    app: &AppHandle<R>,
+    user: &crate::settings::UserSettings,
+    directory: &Path,
+    prefix: &str,
+    start_ms: i64,
 ) -> Result<SidecarHandle, SidecarError> {
     let exe = resolve_sidecar_path(app)?;
-    let mut command = app.shell().command(exe.to_string_lossy().as_ref())
-        .args(["--record-batch", directory.to_str().ok_or_else(|| SidecarError::Spawn("Invalid recording directory.".into()))?])
-        .args(["--recording-prefix", prefix, "--recording-start-unix-ms", &start_ms.to_string()])
+    let mut command = app
+        .shell()
+        .command(exe.to_string_lossy().as_ref())
+        .args([
+            "--record-batch",
+            directory
+                .to_str()
+                .ok_or_else(|| SidecarError::Spawn("Invalid recording directory.".into()))?,
+        ])
+        .args([
+            "--recording-prefix",
+            prefix,
+            "--recording-start-unix-ms",
+            &start_ms.to_string(),
+        ])
         .args(source_arguments(&user.transcription))
         .env("MEETING_NOTES_SPEECH_KEY", "");
-    if let Some(id) = user.devices.mic_id.as_deref() { command = command.args(["--mic-device-id", id]); }
-    if let Some(id) = user.devices.speaker_loopback_id.as_deref() { command = command.args(["--speaker-device-id", id]); }
+    if let Some(id) = user.devices.mic_id.as_deref() {
+        command = command.args(["--mic-device-id", id]);
+    }
+    if let Some(id) = user.devices.speaker_loopback_id.as_deref() {
+        command = command.args(["--speaker-device-id", id]);
+    }
     spawn_session(apply_proxy(command, None)?)
 }
 
-pub(crate) fn spawn_session(command: tauri_plugin_shell::process::Command) -> Result<SidecarHandle, SidecarError> {
+pub(crate) fn spawn_session(
+    command: tauri_plugin_shell::process::Command,
+) -> Result<SidecarHandle, SidecarError> {
     // A cancelled startup must not leave an uncached process capturing audio.
-    let (mut rx, child) = command.kill_on_drop(true).spawn().map_err(|e| SidecarError::Spawn(e.to_string()))?;
+    let (mut rx, child) = command
+        .kill_on_drop(true)
+        .spawn()
+        .map_err(|e| SidecarError::Spawn(e.to_string()))?;
 
     let (events_tx, events_rx) = mpsc::channel::<CommandEvent>(128);
 
@@ -309,7 +400,9 @@ pub async fn stop(handle: SidecarHandle) -> Result<(), SidecarError> {
 pub async fn kill(handle: SidecarHandle) -> Result<(), SidecarError> {
     let mut guard = handle.child.lock().await;
     if let Some(child) = guard.take() {
-        child.kill().map_err(|e| SidecarError::Spawn(e.to_string()))?;
+        child
+            .kill()
+            .map_err(|e| SidecarError::Spawn(e.to_string()))?;
     }
     Ok(())
 }
@@ -326,12 +419,18 @@ fn sidecar_candidates(exe_dir: &Path, exe: &str) -> Vec<PathBuf> {
 ///   2. Bundled resource dir (`app.path().resource_dir()`)
 ///   3. Tauri-EXE directory (portable distribution layout)
 pub fn resolve_sidecar_path<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, SidecarError> {
-    let exe = if cfg!(windows) { "MeetingNotes.Sidecar.exe" } else { "MeetingNotes.Sidecar" };
+    let exe = if cfg!(windows) {
+        "MeetingNotes.Sidecar.exe"
+    } else {
+        "MeetingNotes.Sidecar"
+    };
 
     // 1. CWD-relative dev paths
     if cfg!(debug_assertions) {
         let candidate = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("target").join("sidecar-publish").join(exe);
+            .join("target")
+            .join("sidecar-publish")
+            .join(exe);
         if candidate.exists() {
             return Ok(candidate);
         }
@@ -369,26 +468,56 @@ mod connectivity_tests {
     fn transcription_arguments_preserve_sources() {
         for mic in [true, false] {
             for speaker in [true, false] {
-                let settings = crate::settings::TranscriptionSettings { mic, speaker, ..Default::default() };
-                let args = transcription_arguments(&settings, crate::settings::AzureSpeechModel::Standard);
-                assert_eq!(args, ["--transcription-mic".to_string(), mic.to_string(),
-                    "--transcription-speaker".to_string(), speaker.to_string()]);
+                let settings = crate::settings::TranscriptionSettings {
+                    mic,
+                    speaker,
+                    ..Default::default()
+                };
+                let args =
+                    transcription_arguments(&settings, crate::settings::AzureSpeechModel::Standard);
+                assert_eq!(
+                    args,
+                    [
+                        "--transcription-mic".to_string(),
+                        mic.to_string(),
+                        "--transcription-speaker".to_string(),
+                        speaker.to_string()
+                    ]
+                );
             }
         }
         let options: SidecarOptions = serde_json::from_str(r#"{"sampleRate":16000}"#).unwrap();
-        assert_eq!(transcription_arguments(&options.transcription, options.speech_model),
-            ["--transcription-mic", "true", "--transcription-speaker", "true"]);
+        assert_eq!(
+            transcription_arguments(&options.transcription, options.speech_model),
+            [
+                "--transcription-mic",
+                "true",
+                "--transcription-speaker",
+                "true"
+            ]
+        );
     }
 
     #[test]
     fn stereo_requires_standard_and_both_sources_without_changing_the_saved_preference() {
         for (mic, speaker) in [(true, true), (true, false), (false, true)] {
             let settings = crate::settings::TranscriptionSettings {
-                mic, speaker, audio_mode: crate::settings::AudioMode::Stereo, ..Default::default()
+                mic,
+                speaker,
+                audio_mode: crate::settings::AudioMode::Stereo,
+                ..Default::default()
             };
-            assert_eq!(transcription_arguments(&settings, crate::settings::AzureSpeechModel::Standard).ends_with(&["--audio-mode".into(), "stereo".into()]), mic && speaker);
-            assert!(!transcription_arguments(&settings, crate::settings::AzureSpeechModel::MaiTranscribe2Streaming)
-                .iter().any(|argument| argument == "--audio-mode"));
+            assert_eq!(
+                transcription_arguments(&settings, crate::settings::AzureSpeechModel::Standard)
+                    .ends_with(&["--audio-mode".into(), "stereo".into()]),
+                mic && speaker
+            );
+            assert!(!transcription_arguments(
+                &settings,
+                crate::settings::AzureSpeechModel::MaiTranscribe2Streaming
+            )
+            .iter()
+            .any(|argument| argument == "--audio-mode"));
         }
     }
 
@@ -396,10 +525,7 @@ mod connectivity_tests {
     fn sidecar_candidates_cover_portable_and_single_file_layouts() {
         let dir = PathBuf::from("C:\\Apps\\MeetingNotes");
         let candidates = sidecar_candidates(&dir, "MeetingNotes.Sidecar.exe");
-        assert_eq!(
-            candidates,
-            vec![dir.join("MeetingNotes.Sidecar.exe")]
-        );
+        assert_eq!(candidates, vec![dir.join("MeetingNotes.Sidecar.exe")]);
         assert_eq!(
             candidates[0].file_name().and_then(|n| n.to_str()),
             Some("MeetingNotes.Sidecar.exe")
@@ -409,18 +535,37 @@ mod connectivity_tests {
     #[test]
     fn recognition_arguments_forward_shared_setting_and_explicit_false() {
         let options: SidecarOptions = serde_json::from_str(r#"{"sampleRate":16000,"diarization":{"mic":false,"speaker":true},"autoLanguageDetection":false,"interimResults":false}"#).unwrap();
-        assert_eq!(recognition_arguments(options.diarization, options.auto_language_detection, options.interim_results),
-            ["--diarization-mic", "true", "--diarization-speaker", "true", "--auto-language-detection", "false", "--interim-results", "false"]);
+        assert_eq!(
+            recognition_arguments(
+                options.diarization,
+                options.auto_language_detection,
+                options.interim_results
+            ),
+            [
+                "--diarization-mic",
+                "true",
+                "--diarization-speaker",
+                "true",
+                "--auto-language-detection",
+                "false",
+                "--interim-results",
+                "false"
+            ]
+        );
     }
 
     #[test]
     fn proxy_arguments_exclude_credentials() {
         let proxy = crate::settings::AzureProxyConfig {
-            host: "proxy.test".into(), port: 8080,
-            username: Some("test-user".into()), password: Some("test-password".into()),
+            host: "proxy.test".into(),
+            port: 8080,
+            username: Some("test-user".into()),
+            password: Some("test-password".into()),
         };
-        assert_eq!(proxy_arguments(&proxy).unwrap(),
-            vec!["--proxy-host", "proxy.test", "--proxy-port", "8080"]);
+        assert_eq!(
+            proxy_arguments(&proxy).unwrap(),
+            vec!["--proxy-host", "proxy.test", "--proxy-port", "8080"]
+        );
     }
 
     #[test]

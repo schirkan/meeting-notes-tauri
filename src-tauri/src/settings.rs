@@ -84,13 +84,20 @@ pub struct AzureProxyConfig {
 pub struct UserSettings {
     #[serde(default = "default_language")]
     pub language: String,
-    #[serde(default, deserialize_with = "deserialize_file_transcription", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_file_transcription",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub file_transcription: Option<FileTranscriptionSettings>,
     #[serde(default)]
     pub devices: DeviceIds,
     #[serde(default)]
     pub transcription: TranscriptionSettings,
-    #[serde(default = "default_true", deserialize_with = "deserialize_bool_default_true")]
+    #[serde(
+        default = "default_true",
+        deserialize_with = "deserialize_bool_default_true"
+    )]
     pub auto_language_detection: bool,
     #[serde(default = "default_true", deserialize_with = "deserialize_diarization")]
     pub diarization: bool,
@@ -111,7 +118,9 @@ pub struct FileTranscriptionSettings {
     pub diarization: bool,
 }
 
-fn deserialize_file_transcription<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<FileTranscriptionSettings>, D::Error> {
+fn deserialize_file_transcription<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<FileTranscriptionSettings>, D::Error> {
     Ok(serde_json::from_value(serde_json::Value::deserialize(d)?).ok())
 }
 
@@ -174,11 +183,23 @@ pub struct TranscriptionSettings {
     pub speaker: bool,
     #[serde(default, deserialize_with = "deserialize_audio_mode")]
     pub audio_mode: AudioMode,
-    #[serde(default, deserialize_with = "deserialize_provider", skip_serializing_if = "RecognitionProvider::is_azure")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_provider",
+        skip_serializing_if = "RecognitionProvider::is_azure"
+    )]
     pub provider: RecognitionProvider,
-    #[serde(default, deserialize_with = "deserialize_transcription_mode", skip_serializing_if = "TranscriptionMode::is_live")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_transcription_mode",
+        skip_serializing_if = "TranscriptionMode::is_live"
+    )]
     pub mode: TranscriptionMode,
-    #[serde(default, deserialize_with = "deserialize_bool_default_false", skip_serializing_if = "is_false")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_bool_default_false",
+        skip_serializing_if = "is_false"
+    )]
     pub web_interim_results: bool,
 }
 
@@ -193,7 +214,9 @@ pub enum RecognitionProvider {
 }
 
 impl RecognitionProvider {
-    fn is_azure(&self) -> bool { *self == Self::Azure }
+    fn is_azure(&self) -> bool {
+        *self == Self::Azure
+    }
 
     pub fn supports_batch(self) -> bool {
         matches!(self, Self::Azure | Self::WindowsSapi)
@@ -209,7 +232,9 @@ impl RecognitionProvider {
     }
 }
 
-fn deserialize_provider<'de, D: serde::Deserializer<'de>>(d: D) -> Result<RecognitionProvider, D::Error> {
+fn deserialize_provider<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<RecognitionProvider, D::Error> {
     Ok(parse_provider(serde_json::Value::deserialize(d)?.as_str()))
 }
 
@@ -222,7 +247,9 @@ pub(crate) fn parse_provider(value: Option<&str>) -> RecognitionProvider {
     }
 }
 
-fn is_false(value: &bool) -> bool { !value }
+fn is_false(value: &bool) -> bool {
+    !value
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -233,7 +260,9 @@ pub enum TranscriptionMode {
     Unsupported,
 }
 
-fn deserialize_transcription_mode<'de, D: serde::Deserializer<'de>>(d: D) -> Result<TranscriptionMode, D::Error> {
+fn deserialize_transcription_mode<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<TranscriptionMode, D::Error> {
     Ok(match serde_json::Value::deserialize(d)?.as_str() {
         Some("live") => TranscriptionMode::Live,
         Some("batch") => TranscriptionMode::Batch,
@@ -242,14 +271,22 @@ fn deserialize_transcription_mode<'de, D: serde::Deserializer<'de>>(d: D) -> Res
 }
 
 impl TranscriptionMode {
-    fn is_live(&self) -> bool { *self == Self::Live }
+    fn is_live(&self) -> bool {
+        *self == Self::Live
+    }
 
     pub fn as_str(self) -> &'static str {
-        match self { Self::Live => "live", Self::Batch => "batch", Self::Unsupported => "unsupported" }
+        match self {
+            Self::Live => "live",
+            Self::Batch => "batch",
+            Self::Unsupported => "unsupported",
+        }
     }
 }
 
-fn deserialize_bool_default_false<'de, D: serde::Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
+fn deserialize_bool_default_false<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<bool, D::Error> {
     Ok(serde_json::Value::deserialize(d)?.as_bool() == Some(true))
 }
 
@@ -265,10 +302,12 @@ fn deserialize_audio_mode<'de, D>(deserializer: D) -> Result<AudioMode, D::Error
 where
     D: serde::Deserializer<'de>,
 {
-    Ok(match serde_json::Value::deserialize(deserializer)?.as_str() {
-        Some("stereo") => AudioMode::Stereo,
-        _ => AudioMode::DualMono,
-    })
+    Ok(
+        match serde_json::Value::deserialize(deserializer)?.as_str() {
+            Some("stereo") => AudioMode::Stereo,
+            _ => AudioMode::DualMono,
+        },
+    )
 }
 
 impl Default for TranscriptionSettings {
@@ -284,11 +323,16 @@ impl Default for TranscriptionSettings {
     }
 }
 
-pub(crate) fn deserialize_diarization<'de, D: serde::Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
+pub(crate) fn deserialize_diarization<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<bool, D::Error> {
     let value = serde_json::Value::deserialize(d)?;
     Ok(value.as_bool().unwrap_or_else(|| {
         value.get("mic").and_then(|v| v.as_bool()).unwrap_or(true)
-            || value.get("speaker").and_then(|v| v.as_bool()).unwrap_or(true)
+            || value
+                .get("speaker")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true)
     }))
 }
 
@@ -385,11 +429,13 @@ pub fn config_path() -> Result<PathBuf, SettingsError> {
 ///
 /// Defaults to the application directory when no path is configured.
 /// Relative paths are resolved against the application directory.
-pub fn markdown_export_dir(
-    app_dir: &Path,
-    settings: &MarkdownExportSettings,
-) -> PathBuf {
-    match settings.path.as_deref().map(str::trim).filter(|p| !p.is_empty()) {
+pub fn markdown_export_dir(app_dir: &Path, settings: &MarkdownExportSettings) -> PathBuf {
+    match settings
+        .path
+        .as_deref()
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+    {
         Some(configured) => {
             let candidate = PathBuf::from(configured);
             if candidate.is_absolute() {
@@ -512,7 +558,10 @@ pub async fn write_transcript_markdown(markdown: &str) -> Result<PathBuf, Settin
 }
 
 pub(crate) fn transcript_output_directory(user: &UserSettings) -> Result<PathBuf, SettingsError> {
-    Ok(markdown_export_dir(&app_dir()?, &user.transcript.markdown_export))
+    Ok(markdown_export_dir(
+        &app_dir()?,
+        &user.transcript.markdown_export,
+    ))
 }
 
 pub const DEFAULT_LANGUAGE: &str = "de-DE";
@@ -522,7 +571,9 @@ pub(crate) fn default_true() -> bool {
 }
 
 fn deserialize_bool_default_true<'de, D: serde::Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
-    Ok(serde_json::Value::deserialize(d)?.as_bool().unwrap_or_else(default_true))
+    Ok(serde_json::Value::deserialize(d)?
+        .as_bool()
+        .unwrap_or_else(default_true))
 }
 
 fn default_language() -> String {
@@ -564,7 +615,10 @@ fn normalize_user_settings(mut settings: UserSettings) -> UserSettings {
         settings.language = DEFAULT_LANGUAGE.into();
     }
     if let Some(file) = settings.file_transcription.as_mut() {
-        if !matches!(file.model.as_str(), "standard" | "mai-transcribe-2-streaming" | "windows-sapi") {
+        if !matches!(
+            file.model.as_str(),
+            "standard" | "mai-transcribe-2-streaming" | "windows-sapi"
+        ) {
             file.model = "standard".into();
         }
         if !is_valid_bcp47(&file.language) {
@@ -587,21 +641,27 @@ fn is_valid_bcp47(lang: &str) -> bool {
 #[cfg(test)]
 #[test]
 fn file_transcription_defaults_round_trip_independently() {
-    let user = normalize_user_settings(serde_json::from_value(serde_json::json!({
-        "language": "de-DE",
-        "diarization": true,
-        "fileTranscription": {
-            "model": "windows-sapi", "language": "en-GB",
-            "autoLanguageDetection": false, "diarization": false
-        }
-    })).unwrap());
+    let user = normalize_user_settings(
+        serde_json::from_value(serde_json::json!({
+            "language": "de-DE",
+            "diarization": true,
+            "fileTranscription": {
+                "model": "windows-sapi", "language": "en-GB",
+                "autoLanguageDetection": false, "diarization": false
+            }
+        }))
+        .unwrap(),
+    );
     let saved = serde_json::to_value(user).unwrap();
     assert_eq!(saved["language"], "de-DE");
     assert_eq!(saved["diarization"], true);
-    assert_eq!(saved["fileTranscription"], serde_json::json!({
-        "model": "windows-sapi", "language": "en-GB",
-        "autoLanguageDetection": false, "diarization": false
-    }));
+    assert_eq!(
+        saved["fileTranscription"],
+        serde_json::json!({
+            "model": "windows-sapi", "language": "en-GB",
+            "autoLanguageDetection": false, "diarization": false
+        })
+    );
 }
 
 async fn write_atomic(path: &PathBuf, bytes: &[u8]) -> Result<(), SettingsError> {
@@ -654,33 +714,62 @@ mod config_tests {
         let config = parse_app_config(raw);
         let saved = parse_app_config(&serde_json::to_string_pretty(&config).unwrap());
         let azure = saved.azure.unwrap();
-        assert_eq!(azure.batch_endpoint.as_deref(), Some("https://example.cognitiveservices.azure.com"));
+        assert_eq!(
+            azure.batch_endpoint.as_deref(),
+            Some("https://example.cognitiveservices.azure.com")
+        );
         assert_eq!(azure.region, "westeurope");
         assert!(azure.endpoint.is_empty());
-        assert!(azure.check_connection_fields().is_err(), "The Standard live endpoint remains required for live capture");
+        assert!(
+            azure.check_connection_fields().is_err(),
+            "The Standard live endpoint remains required for live capture"
+        );
         assert_eq!(saved.user.file_transcription.unwrap().language, "en-GB");
     }
 
     #[test]
     fn transcription_defaults_and_persistence_preserve_each_source() {
-        assert_eq!(default_user_settings().transcription, TranscriptionSettings::default());
+        assert_eq!(
+            default_user_settings().transcription,
+            TranscriptionSettings::default()
+        );
         for (options, mic, speaker) in [
             ("", true, true),
             (r#", "transcription": {}"#, true, true),
             (r#", "transcription": {"mic": false}"#, false, true),
             (r#", "transcription": {"speaker": false}"#, true, false),
-            (r#", "transcription": {"mic": false, "speaker": false}"#, false, false),
-            (r#", "transcription": {"mic": true, "speaker": true}"#, true, true),
+            (
+                r#", "transcription": {"mic": false, "speaker": false}"#,
+                false,
+                false,
+            ),
+            (
+                r#", "transcription": {"mic": true, "speaker": true}"#,
+                true,
+                true,
+            ),
         ] {
             let raw = format!(r#"{{"language":"invalid","devices":{{}}{options}}}"#);
             let settings = normalize_user_settings(serde_json::from_str(&raw).unwrap());
             assert_eq!(settings.language, DEFAULT_LANGUAGE);
-            assert_eq!(settings.transcription, TranscriptionSettings { mic, speaker, ..Default::default() });
+            assert_eq!(
+                settings.transcription,
+                TranscriptionSettings {
+                    mic,
+                    speaker,
+                    ..Default::default()
+                }
+            );
             let persisted = serde_json::to_string_pretty(&settings).unwrap();
             let json: serde_json::Value = serde_json::from_str(&persisted).unwrap();
-            assert_eq!(json["transcription"], serde_json::json!({"mic": mic, "speaker": speaker, "audioMode": "dual-mono"}));
             assert_eq!(
-                serde_json::from_str::<UserSettings>(&persisted).unwrap().transcription,
+                json["transcription"],
+                serde_json::json!({"mic": mic, "speaker": speaker, "audioMode": "dual-mono"})
+            );
+            assert_eq!(
+                serde_json::from_str::<UserSettings>(&persisted)
+                    .unwrap()
+                    .transcription,
                 settings.transcription
             );
         }
@@ -688,15 +777,24 @@ mod config_tests {
 
     #[test]
     fn normalize_and_persist_audio_mode_without_resetting_source_preferences() {
-        for (value, expected) in [(serde_json::json!("stereo"), AudioMode::Stereo),
-            (serde_json::json!("invalid"), AudioMode::DualMono), (serde_json::Value::Null, AudioMode::DualMono)] {
+        for (value, expected) in [
+            (serde_json::json!("stereo"), AudioMode::Stereo),
+            (serde_json::json!("invalid"), AudioMode::DualMono),
+            (serde_json::Value::Null, AudioMode::DualMono),
+        ] {
             let raw = serde_json::json!({"transcription": {"mic":false, "audioMode":value}});
             let settings = normalize_user_settings(serde_json::from_value(raw).unwrap());
-            let saved: UserSettings = serde_json::from_value(serde_json::to_value(settings).unwrap()).unwrap();
-            assert_eq!(saved.transcription, TranscriptionSettings {
-                mic: false, speaker: true, audio_mode: expected,
-                ..Default::default()
-            });
+            let saved: UserSettings =
+                serde_json::from_value(serde_json::to_value(settings).unwrap()).unwrap();
+            assert_eq!(
+                saved.transcription,
+                TranscriptionSettings {
+                    mic: false,
+                    speaker: true,
+                    audio_mode: expected,
+                    ..Default::default()
+                }
+            );
         }
     }
 
@@ -705,17 +803,27 @@ mod config_tests {
         let raw = r#"{"language":"en-US","transcription":{"mic":false,"echoCancellation":true,"audioMode":"stereo"}}"#;
         let settings: UserSettings = serde_json::from_str(raw).unwrap();
         assert_eq!(settings.language, "en-US");
-        assert_eq!(serde_json::to_value(&settings).unwrap()["transcription"],
-            serde_json::json!({"mic": false, "speaker": true, "audioMode": "stereo"}));
+        assert_eq!(
+            serde_json::to_value(&settings).unwrap()["transcription"],
+            serde_json::json!({"mic": false, "speaker": true, "audioMode": "stereo"})
+        );
     }
 
     #[test]
     fn explicit_invalid_provider_does_not_fall_back_to_azure() {
-        for value in [serde_json::Value::Null, serde_json::json!("future-model"), serde_json::json!(123)] {
+        for value in [
+            serde_json::Value::Null,
+            serde_json::json!("future-model"),
+            serde_json::json!(123),
+        ] {
             let settings: UserSettings = serde_json::from_value(serde_json::json!({
                 "transcription": { "provider": value, "mic": false }
-            })).unwrap();
-            assert_eq!(settings.transcription.provider, RecognitionProvider::Unsupported);
+            }))
+            .unwrap();
+            assert_eq!(
+                settings.transcription.provider,
+                RecognitionProvider::Unsupported
+            );
             assert!(!settings.transcription.mic);
         }
         let legacy: UserSettings = serde_json::from_str("{}").unwrap();
@@ -724,19 +832,30 @@ mod config_tests {
 
     #[test]
     fn invalid_auto_language_detection_preserves_other_user_settings() {
-        for value in [serde_json::Value::Null, serde_json::json!("false"), serde_json::json!([])] {
+        for value in [
+            serde_json::Value::Null,
+            serde_json::json!("false"),
+            serde_json::json!([]),
+        ] {
             let settings: UserSettings = serde_json::from_value(serde_json::json!({
                 "autoLanguageDetection": value,
                 "transcription": { "mic": false },
                 "devices": { "speakerLoopbackId": "selected-speaker" },
                 "autoStart": { "enabled": false },
                 "transcript": { "markdownExport": { "path": "notes" } }
-            })).unwrap();
+            }))
+            .unwrap();
             assert!(settings.auto_language_detection);
             assert!(!settings.transcription.mic);
-            assert_eq!(settings.devices.speaker_loopback_id.as_deref(), Some("selected-speaker"));
+            assert_eq!(
+                settings.devices.speaker_loopback_id.as_deref(),
+                Some("selected-speaker")
+            );
             assert!(!settings.auto_start.enabled);
-            assert_eq!(settings.transcript.markdown_export.path.as_deref(), Some("notes"));
+            assert_eq!(
+                settings.transcript.markdown_export.path.as_deref(),
+                Some("notes")
+            );
         }
     }
 
@@ -752,9 +871,13 @@ mod config_tests {
             let settings: UserSettings = serde_json::from_str(raw).unwrap();
             assert_eq!(settings.diarization, expected);
             assert!(settings.auto_language_detection);
-            assert_eq!(serde_json::to_value(settings).unwrap()["diarization"], expected);
+            assert_eq!(
+                serde_json::to_value(settings).unwrap()["diarization"],
+                expected
+            );
         }
-        let settings: UserSettings = serde_json::from_str(r#"{"autoLanguageDetection":false}"#).unwrap();
+        let settings: UserSettings =
+            serde_json::from_str(r#"{"autoLanguageDetection":false}"#).unwrap();
         assert!(!settings.auto_language_detection);
     }
 
@@ -763,7 +886,10 @@ mod config_tests {
         let exe = Path::new(r"D:\Portable\Meeting Notes\MeetingNotes.exe");
         let dir = app_dir_for(exe, None);
         assert_eq!(dir, PathBuf::from(r"D:\Portable\Meeting Notes"));
-        assert_eq!(dir.join(CONFIG_FILE_NAME), PathBuf::from(r"D:\Portable\Meeting Notes\MeetingNotes.config.json"));
+        assert_eq!(
+            dir.join(CONFIG_FILE_NAME),
+            PathBuf::from(r"D:\Portable\Meeting Notes\MeetingNotes.config.json")
+        );
     }
 
     #[test]
@@ -771,7 +897,10 @@ mod config_tests {
         let exe = Path::new(r"D:\repo\src-tauri\target\debug\MeetingNotes.exe");
         let dir = app_dir_for(exe, Some(Path::new(r"D:\repo")));
         assert_eq!(dir, PathBuf::from(r"D:\repo"));
-        assert_eq!(dir.join(CONFIG_FILE_NAME), PathBuf::from(r"D:\repo\MeetingNotes.config.json"));
+        assert_eq!(
+            dir.join(CONFIG_FILE_NAME),
+            PathBuf::from(r"D:\repo\MeetingNotes.config.json")
+        );
     }
 
     #[test]
@@ -829,7 +958,8 @@ mod config_tests {
         }
         let user: UserSettings =
             serde_json::from_str(r#"{"window":{"hideFromTaskbar":false}}"#).unwrap();
-        let saved: UserSettings = serde_json::from_str(&serde_json::to_string(&user).unwrap()).unwrap();
+        let saved: UserSettings =
+            serde_json::from_str(&serde_json::to_string(&user).unwrap()).unwrap();
         assert!(!saved.window.hide_from_taskbar);
         assert!(saved.window.minimize_to_tray_on_close);
     }
@@ -837,9 +967,18 @@ mod config_tests {
     #[test]
     fn auto_start_is_on_by_default_and_explicit_false_survives_a_save_cycle() {
         let defaults = default_user_settings();
-        assert!(defaults.auto_start.enabled, "Auto-Start samt Auto-Stop ist standardmaessig an");
-        assert!(defaults.auto_start.auto_stop, "Auto-Stop ist standardmaessig an");
-        assert!(defaults.auto_start.processes.is_empty(), "Keine feste Prozessliste im Default");
+        assert!(
+            defaults.auto_start.enabled,
+            "Auto-Start samt Auto-Stop ist standardmaessig an"
+        );
+        assert!(
+            defaults.auto_start.auto_stop,
+            "Auto-Stop ist standardmaessig an"
+        );
+        assert!(
+            defaults.auto_start.processes.is_empty(),
+            "Keine feste Prozessliste im Default"
+        );
 
         let mut settings = defaults.clone();
         settings.auto_start.enabled = false;
@@ -847,9 +986,18 @@ mod config_tests {
         settings.auto_start.processes = vec!["teams".into(), "zoom".into()];
         let encoded = serde_json::to_string(&settings).expect("settings serialisieren");
         let decoded: UserSettings = serde_json::from_str(&encoded).expect("settings lesen");
-        assert!(!decoded.auto_start.enabled, "Explizit gespeichertes false bleibt erhalten");
-        assert!(!decoded.auto_start.auto_stop, "Explizit gespeichertes false fuer den Auto-Stop bleibt erhalten");
-        assert_eq!(decoded.auto_start.processes, vec!["teams".to_string(), "zoom".to_string()]);
+        assert!(
+            !decoded.auto_start.enabled,
+            "Explizit gespeichertes false bleibt erhalten"
+        );
+        assert!(
+            !decoded.auto_start.auto_stop,
+            "Explizit gespeichertes false fuer den Auto-Stop bleibt erhalten"
+        );
+        assert_eq!(
+            decoded.auto_start.processes,
+            vec!["teams".to_string(), "zoom".to_string()]
+        );
 
         // Fehlt der Abschnitt, greifen die Defaults.
         let without_auto_start: UserSettings =
@@ -881,7 +1029,10 @@ mod config_tests {
             enabled: true,
             path: Some(r"D:\Meetings".into()),
         };
-        assert_eq!(markdown_export_dir(dir, &absolute), PathBuf::from(r"D:\Meetings"));
+        assert_eq!(
+            markdown_export_dir(dir, &absolute),
+            PathBuf::from(r"D:\Meetings")
+        );
     }
 
     #[tokio::test]
@@ -897,7 +1048,9 @@ mod config_tests {
         tokio::fs::remove_file(&path).await.unwrap();
         assert!(!path.with_extension("tmp").exists());
         assert_eq!(
-            serde_json::from_str::<UserSettings>(&raw).unwrap().diarization,
+            serde_json::from_str::<UserSettings>(&raw)
+                .unwrap()
+                .diarization,
             settings.diarization
         );
     }

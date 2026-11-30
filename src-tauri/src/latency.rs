@@ -87,7 +87,10 @@ pub fn write_sample(payload: &serde_json::Value) {
         Some(p) => p,
         None => return,
     };
-    let latency = payload.get("latency").cloned().unwrap_or(serde_json::Value::Null);
+    let latency = payload
+        .get("latency")
+        .cloned()
+        .unwrap_or(serde_json::Value::Null);
     let sample = serde_json::json!({
         "tsUnixMs": now_unix_ms(),
         "source": payload.get("source").cloned().unwrap_or(serde_json::Value::Null),

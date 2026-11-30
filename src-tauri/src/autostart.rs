@@ -64,10 +64,13 @@ pub struct RecordingLifecycle {
 
 impl RecordingLifecycle {
     pub fn matches_end(&self, ended: &MeetingEndedPayload) -> bool {
-        self.auto_origin.as_ref().is_some_and(|origin|
-            origin.process_id == ended.process_id &&
-            origin.process_name.eq_ignore_ascii_case(&ended.process_name) &&
-            origin.signal == ended.signal)
+        self.auto_origin.as_ref().is_some_and(|origin| {
+            origin.process_id == ended.process_id
+                && origin
+                    .process_name
+                    .eq_ignore_ascii_case(&ended.process_name)
+                && origin.signal == ended.signal
+        })
     }
 }
 
@@ -93,13 +96,12 @@ pub async fn start_detector(
         .command(exe_path.to_string_lossy().as_ref())
         .args(["--detect-only"]);
     if !processes.is_empty() {
-        command = command.args([
-            "--meeting-processes".to_string(),
-            processes.join(","),
-        ]);
+        command = command.args(["--meeting-processes".to_string(), processes.join(",")]);
     }
     let mut handle = crate::sidecar::spawn_session(command).map_err(|e| e.to_string())?;
-    let detector = DetectorHandle { child: Arc::clone(&handle.child) };
+    let detector = DetectorHandle {
+        child: Arc::clone(&handle.child),
+    };
 
     let dispatch = move |entry: &str| {
         if let Some(payload) = parse_meeting_detected(entry) {
@@ -250,18 +252,39 @@ mod detection_tests {
 
     #[test]
     fn manual_recordings_and_foreign_end_events_are_protected() {
-        let ended = MeetingEndedPayload { process_name: "teams".into(), process_id: 100, signal: "mic".into() };
+        let ended = MeetingEndedPayload {
+            process_name: "teams".into(),
+            process_id: 100,
+            signal: "mic".into(),
+        };
         let mut lifecycle = RecordingLifecycle::default();
-        assert!(!lifecycle.matches_end(&ended), "manual recording has no automatic owner");
+        assert!(
+            !lifecycle.matches_end(&ended),
+            "manual recording has no automatic owner"
+        );
         lifecycle.auto_origin = Some(MeetingDetectedPayload {
-            process_name: "teams".into(), process_id: 100, signal: "mic".into(),
+            process_name: "teams".into(),
+            process_id: 100,
+            signal: "mic".into(),
         });
         assert!(lifecycle.matches_end(&ended));
-        assert!(!lifecycle.matches_end(&MeetingEndedPayload { process_id: 200, ..ended.clone() }));
-        assert!(!lifecycle.matches_end(&MeetingEndedPayload { process_name: "zoom".into(), ..ended.clone() }));
-        assert!(!lifecycle.matches_end(&MeetingEndedPayload { signal: "speaker".into(), ..ended.clone() }));
+        assert!(!lifecycle.matches_end(&MeetingEndedPayload {
+            process_id: 200,
+            ..ended.clone()
+        }));
+        assert!(!lifecycle.matches_end(&MeetingEndedPayload {
+            process_name: "zoom".into(),
+            ..ended.clone()
+        }));
+        assert!(!lifecycle.matches_end(&MeetingEndedPayload {
+            signal: "speaker".into(),
+            ..ended.clone()
+        }));
         lifecycle.auto_origin = None; // Stop, then a new manually started recording.
-        assert!(!lifecycle.matches_end(&ended), "late end cannot stop the next manual recording");
+        assert!(
+            !lifecycle.matches_end(&ended),
+            "late end cannot stop the next manual recording"
+        );
     }
 
     #[test]

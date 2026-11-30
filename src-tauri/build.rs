@@ -78,12 +78,9 @@ fn main() {
         .arg("target/sidecar-artifacts")
         .arg("-o")
         .arg(&sidecar_out);
-    let status = publish.status()
-        .unwrap_or_else(|e| {
-            panic!(
-                "Konnte 'dotnet' nicht starten ({e}). Ist das .NET SDK installiert und im PATH?"
-            )
-        });
+    let status = publish.status().unwrap_or_else(|e| {
+        panic!("Konnte 'dotnet' nicht starten ({e}). Ist das .NET SDK installiert und im PATH?")
+    });
 
     if !status.success() {
         panic!(

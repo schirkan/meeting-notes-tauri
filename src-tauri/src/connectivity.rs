@@ -60,12 +60,15 @@ fn probe_url_from_endpoint(endpoint: &str, language: &str) -> Result<url::Url, S
         format!("https://{endpoint}")
     };
     let mut url = url::Url::parse(&normalized).map_err(|_| "Invalid endpoint".to_string())?;
-    if !matches!(url.scheme(), "https" | "wss") || url.host_str().is_none()
-        || !url.username().is_empty() || url.password().is_some()
+    if !matches!(url.scheme(), "https" | "wss")
+        || url.host_str().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
     {
         return Err("The endpoint must use HTTPS/WSS without credentials".into());
     }
-    url.set_scheme("https").map_err(|_| "Invalid endpoint".to_string())?;
+    url.set_scheme("https")
+        .map_err(|_| "Invalid endpoint".to_string())?;
     url.set_path("/speech/recognition/interactive/cognitiveservices/v1");
     url.set_query(None);
     url.set_fragment(None);
@@ -75,10 +78,17 @@ fn probe_url_from_endpoint(endpoint: &str, language: &str) -> Result<url::Url, S
 
 pub fn configured_proxy(proxy: &AzureProxyConfig) -> Result<reqwest::Proxy, String> {
     let host = proxy.host.trim();
-    if host.is_empty() || proxy.port == 0 || host.contains("://")
-        || host.contains('/') || host.contains('@') || host.contains('?') || host.contains('#')
+    if host.is_empty()
+        || proxy.port == 0
+        || host.contains("://")
+        || host.contains('/')
+        || host.contains('@')
+        || host.contains('?')
+        || host.contains('#')
     {
-        return Err("The proxy needs a host without scheme/path and a port between 1 and 65535".into());
+        return Err(
+            "The proxy needs a host without scheme/path and a port between 1 and 65535".into(),
+        );
     }
     let host = if host.contains(':') && !host.starts_with('[') {
         format!("[{host}]")
@@ -95,7 +105,9 @@ pub fn configured_proxy(proxy: &AzureProxyConfig) -> Result<reqwest::Proxy, Stri
 
 async fn dns_lookup_system(host: &str) -> Option<std::net::IpAddr> {
     let mut response = tokio::time::timeout(PROBE_TIMEOUT, tokio::net::lookup_host((host, 0)))
-        .await.ok()?.ok()?;
+        .await
+        .ok()?
+        .ok()?;
     response.next().map(|address| address.ip())
 }
 
@@ -146,7 +158,11 @@ async fn https_probe(
             detail
         })?;
     let status = response.status().as_u16();
-    let text = response.status().canonical_reason().unwrap_or("").to_string();
+    let text = response
+        .status()
+        .canonical_reason()
+        .unwrap_or("")
+        .to_string();
     Ok((status, text, start.elapsed().as_millis()))
 }
 
@@ -175,22 +191,31 @@ pub async fn diagnose(
     let mut steps = Vec::new();
     let parsed_url = match probe_url_from_endpoint(endpoint, language) {
         Ok(url) => url,
-        Err(error) => return ConnectivityResult {
-            probe_url: String::new(),
-            reachable: false,
-            https_reachable: Some(false),
-            speech_reachable: false,
-            http_status: None,
-            http_status_text: None,
-            latency_ms: 0,
-            error: Some(error.clone()),
-            steps: vec![Step { step: "config".into(), status: StepStatus::Error, detail: error }],
-        },
+        Err(error) => {
+            return ConnectivityResult {
+                probe_url: String::new(),
+                reachable: false,
+                https_reachable: Some(false),
+                speech_reachable: false,
+                http_status: None,
+                http_status_text: None,
+                latency_ms: 0,
+                error: Some(error.clone()),
+                steps: vec![Step {
+                    step: "config".into(),
+                    status: StepStatus::Error,
+                    detail: error,
+                }],
+            }
+        }
     };
     let endpoint_host = parsed_url.host_str().unwrap_or_default();
-    let host = proxy.map(|p| p.host.trim().trim_matches(['[', ']']))
+    let host = proxy
+        .map(|p| p.host.trim().trim_matches(['[', ']']))
         .unwrap_or(endpoint_host);
-    let port = proxy.map(|p| p.port).unwrap_or(parsed_url.port_or_known_default().unwrap_or(443));
+    let port = proxy
+        .map(|p| p.port)
+        .unwrap_or(parsed_url.port_or_known_default().unwrap_or(443));
     steps.push(Step {
         step: "transport".into(),
         status: StepStatus::Ok,
@@ -221,7 +246,10 @@ With TLS inspection the corporate root CA must be trusted there."
             steps.push(Step {
                 step: "dns-system".into(),
                 status: StepStatus::Ok,
-                detail: format!("System DNS returns {ip} ({} ms)", dns_start.elapsed().as_millis()),
+                detail: format!(
+                    "System DNS returns {ip} ({} ms)",
+                    dns_start.elapsed().as_millis()
+                ),
             });
         }
         None => steps.push(Step {
@@ -241,7 +269,9 @@ With TLS inspection the corporate root CA must be trusted there."
             Err(e) => steps.push(Step {
                 step: "tcp".into(),
                 status: StepStatus::Warn,
-                detail: format!("TCP {port} to {ip} failed ({e}); the following HTTPS probe is authoritative."),
+                detail: format!(
+                    "TCP {port} to {ip} failed ({e}); the following HTTPS probe is authoritative."
+                ),
             }),
         }
     }
@@ -302,12 +332,21 @@ mod tests {
 
     #[test]
     fn normalizes_https_and_wss_endpoint_paths() {
-        for endpoint in ["https://example.test:8443", "wss://example.test:8443/old?x=1"] {
+        for endpoint in [
+            "https://example.test:8443",
+            "wss://example.test:8443/old?x=1",
+        ] {
             let url = probe_url_from_endpoint(endpoint, "de-DE&x=2").unwrap();
             assert_eq!(url.scheme(), "https");
             assert_eq!(url.port(), Some(8443));
-            assert_eq!(url.path(), "/speech/recognition/interactive/cognitiveservices/v1");
-            assert_eq!(url.query_pairs().collect::<Vec<_>>(), vec![("language".into(), "de-DE&x=2".into())]);
+            assert_eq!(
+                url.path(),
+                "/speech/recognition/interactive/cognitiveservices/v1"
+            );
+            assert_eq!(
+                url.query_pairs().collect::<Vec<_>>(),
+                vec![("language".into(), "de-DE&x=2".into())]
+            );
         }
         assert!(probe_url_from_endpoint("https://u:p@example.test", "de-DE").is_err());
         assert!(probe_url_from_endpoint("http://example.test", "de-DE").is_err());
@@ -331,10 +370,20 @@ mod tests {
     #[test]
     fn validates_proxy_host_and_port_without_leaking_credentials() {
         for host in ["", "http://proxy.test", "u:p@proxy.test", "proxy.test/path"] {
-            let proxy = AzureProxyConfig { host: host.into(), port: 8080, username: None, password: None };
+            let proxy = AzureProxyConfig {
+                host: host.into(),
+                port: 8080,
+                username: None,
+                password: None,
+            };
             assert!(configured_proxy(&proxy).is_err());
         }
-        let proxy = AzureProxyConfig { host: "::1".into(), port: 8080, username: None, password: None };
+        let proxy = AzureProxyConfig {
+            host: "::1".into(),
+            port: 8080,
+            username: None,
+            password: None,
+        };
         assert!(configured_proxy(&proxy).is_ok());
     }
 
@@ -350,21 +399,40 @@ mod tests {
                 let count = stream.read(&mut buffer).await.unwrap();
                 assert!(count > 0);
                 request.extend_from_slice(&buffer[..count]);
-                if request.windows(4).any(|bytes| bytes == b"\r\n\r\n") { break; }
+                if request.windows(4).any(|bytes| bytes == b"\r\n\r\n") {
+                    break;
+                }
             }
             let request = String::from_utf8(request).unwrap().to_lowercase();
             assert!(request.starts_with("connect no-such-endpoint.invalid:443 http/1.1"));
             assert!(request.contains("proxy-authorization: basic dtpw"));
             assert!(!request.contains("ocp-apim-subscription-key"));
-            stream.write_all(b"HTTP/1.1 407 Proxy Authentication Required\r\nContent-Length: 0\r\n\r\n").await.unwrap();
+            stream
+                .write_all(
+                    b"HTTP/1.1 407 Proxy Authentication Required\r\nContent-Length: 0\r\n\r\n",
+                )
+                .await
+                .unwrap();
         });
         let proxy = AzureProxyConfig {
-            host: "127.0.0.1".into(), port, username: Some("u".into()), password: Some("p".into()),
+            host: "127.0.0.1".into(),
+            port,
+            username: Some("u".into()),
+            password: Some("p".into()),
         };
-        let error = https_probe("https://no-such-endpoint.invalid/", "fake-key", Some(&proxy)).await.unwrap_err();
+        let error = https_probe(
+            "https://no-such-endpoint.invalid/",
+            "fake-key",
+            Some(&proxy),
+        )
+        .await
+        .unwrap_err();
         assert!(error.contains("proxy authorization required"), "{error}");
         assert!(!error.contains("fake-key"));
-        tokio::time::timeout(PROBE_TIMEOUT, server).await.unwrap().unwrap();
+        tokio::time::timeout(PROBE_TIMEOUT, server)
+            .await
+            .unwrap()
+            .unwrap();
     }
 
     /// Regressionsschutz: die HTTPS-Diagnose darf ein nicht vertrauenswürdiges
@@ -407,7 +475,9 @@ mod tests {
             };
             let mut buffer = [0; 1024];
             let _ = tls.read(&mut buffer).await;
-            let _ = tls.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n").await;
+            let _ = tls
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")
+                .await;
             true
         });
 
@@ -417,7 +487,13 @@ mod tests {
         assert!(error.to_lowercase().contains("cert"), "{error}");
         assert!(!error.contains("fake-key"));
 
-        let handshake_succeeded = tokio::time::timeout(PROBE_TIMEOUT, server).await.unwrap().unwrap();
-        assert!(!handshake_succeeded, "Der Client hätte das Zertifikat nicht annehmen dürfen");
+        let handshake_succeeded = tokio::time::timeout(PROBE_TIMEOUT, server)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(
+            !handshake_succeeded,
+            "Der Client hätte das Zertifikat nicht annehmen dürfen"
+        );
     }
 }

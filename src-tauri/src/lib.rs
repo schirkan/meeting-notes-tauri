@@ -6,8 +6,8 @@
 //! SidecarHandle so stop_recording can reach the running child.
 
 mod autostart;
-mod commands;
 mod batch;
+mod commands;
 mod connectivity;
 mod events;
 mod latency;
@@ -27,118 +27,116 @@ use state::AppState;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-  tauri::Builder::default()
-    .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-      let _ = tray::show_main(app);
-    }))
-    .plugin(tauri_plugin_shell::init())
-    .plugin(tauri_plugin_dialog::init())
-    .manage(AppState::default())
-    .manage(tray::WindowBehavior::default())
-    .on_window_event(tray::on_window_event)
-    .manage(commands::CaptureStartGate::default())
-    .manage(Mutex::new(autostart::RecordingLifecycle::default()))
-    .manage(Arc::new(Mutex::new(None::<SidecarHandle>)) as SidecarCache)
-    .setup(|app| {
-      let handle = app.handle().clone();
-      let state = handle.state::<AppState>();
-      let entry = state.push_debug(
-        state::DebugLogEntrySource::Main,
-        state::DebugLogEntryLevel::Info,
-        "Meeting Notes initialized.",
-      );
-      events::emit_debug(&handle, &entry);
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            let _ = tray::show_main(app);
+        }))
+        .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_dialog::init())
+        .manage(AppState::default())
+        .manage(tray::WindowBehavior::default())
+        .on_window_event(tray::on_window_event)
+        .manage(commands::CaptureStartGate::default())
+        .manage(Mutex::new(autostart::RecordingLifecycle::default()))
+        .manage(Arc::new(Mutex::new(None::<SidecarHandle>)) as SidecarCache)
+        .setup(|app| {
+            let handle = app.handle().clone();
+            let state = handle.state::<AppState>();
+            let entry = state.push_debug(
+                state::DebugLogEntrySource::Main,
+                state::DebugLogEntryLevel::Info,
+                "Meeting Notes initialized.",
+            );
+            events::emit_debug(&handle, &entry);
 
-      // Beim App-Start den Azure-Config-Status melden, damit der
-      // Renderer ohne Polling weiß, ob eine Konfiguration vorhanden ist.
-      let config_status = tauri::async_runtime::block_on(async {
-        match settings::get_app_config_state().await {
-          Ok(state) => events::FixedConfigStatus {
-            exists: state.exists,
-            path: state.path,
-          },
-          Err(_) => events::FixedConfigStatus {
-            exists: false,
-            path: String::new(),
-          },
-        }
-      });
-      events::emit_fixed_config_status(&handle, &config_status);
+            // Beim App-Start den Azure-Config-Status melden, damit der
+            // Renderer ohne Polling weiß, ob eine Konfiguration vorhanden ist.
+            let config_status = tauri::async_runtime::block_on(async {
+                match settings::get_app_config_state().await {
+                    Ok(state) => events::FixedConfigStatus {
+                        exists: state.exists,
+                        path: state.path,
+                    },
+                    Err(_) => events::FixedConfigStatus {
+                        exists: false,
+                        path: String::new(),
+                    },
+                }
+            });
+            events::emit_fixed_config_status(&handle, &config_status);
 
-      if let Err(error) = tray::init(&handle) {
-        let entry = state.push_debug(
-          state::DebugLogEntrySource::Main,
-          state::DebugLogEntryLevel::Warn,
-          format!("The system tray is not available; closing the app exits it: {error}"),
-        );
-        events::emit_debug(&handle, &entry);
-      }
+            if let Err(error) = tray::init(&handle) {
+                let entry = state.push_debug(
+                    state::DebugLogEntrySource::Main,
+                    state::DebugLogEntryLevel::Warn,
+                    format!("The system tray is not available; closing the app exits it: {error}"),
+                );
+                events::emit_debug(&handle, &entry);
+            }
 
-      let window_settings = tauri::async_runtime::block_on(settings::load_user_settings())
-        .map(|user| user.window)
-        .unwrap_or_default();
-      tray::apply_window_settings(&handle, &window_settings);
+            let window_settings = tauri::async_runtime::block_on(settings::load_user_settings())
+                .map(|user| user.window)
+                .unwrap_or_default();
+            tray::apply_window_settings(&handle, &window_settings);
 
-      // T-513: Erkennungsmodus starten, wenn der Auto-Start aktiviert
-      // ist. Der Prozess beobachtet nur die Audiositzungen und startet
-      // die Aufnahme, sobald ein Meeting erkannt wird.
-      if let Err(error) = tauri::async_runtime::block_on(start_detector_if_enabled(
-        &handle,
-      )) {
-        let entry = state.push_debug(
-          state::DebugLogEntrySource::Main,
-          state::DebugLogEntryLevel::Warn,
-          format!("Meeting detection is not available: {error}"),
-        );
-        events::emit_debug(&handle, &entry);
-      }
+            // T-513: Erkennungsmodus starten, wenn der Auto-Start aktiviert
+            // ist. Der Prozess beobachtet nur die Audiositzungen und startet
+            // die Aufnahme, sobald ein Meeting erkannt wird.
+            if let Err(error) = tauri::async_runtime::block_on(start_detector_if_enabled(&handle)) {
+                let entry = state.push_debug(
+                    state::DebugLogEntrySource::Main,
+                    state::DebugLogEntryLevel::Warn,
+                    format!("Meeting detection is not available: {error}"),
+                );
+                events::emit_debug(&handle, &entry);
+            }
 
-      Ok(())
-    })
-    .invoke_handler(tauri::generate_handler![
-      commands::toggle_devtools,
-      commands::open_repository,
-      commands::start_recording,
-      commands::show_silence_warning,
-      batch::pick_batch_audio,
-      batch::inspect_batch_audio,
-      batch::transcribe_batch_audio,
-      commands::stop_recording,
-      commands::pause_recording,
-      commands::resume_recording,
-      commands::reset_transcript,
-      commands::get_status,
-      commands::get_debug_log,
-      commands::clear_debug_log,
-      commands::get_devices,
-      commands::get_user_settings,
-      commands::save_user_settings,
-      commands::get_app_config,
-      commands::save_fixed_config,
-      commands::save_transcript_markdown,
-      tray::complete_quit_export,
-      commands::test_azure_connectivity,
-    ])
-    .build(tauri::generate_context!())
-    .expect("error while running Meeting Notes")
-    .run(|app_handle, event| match event {
-      RunEvent::ExitRequested { .. } | RunEvent::Exit => {
-        // T-513: Den Erkennungsprozess mit beenden.
-        if let Some(detector) = app_handle.try_state::<autostart::DetectorHandle>() {
-          let handle = detector.inner().clone();
-          tauri::async_runtime::block_on(autostart::stop_detector(handle));
-        }
-        let cache = app_handle.state::<SidecarCache>();
-        let inner = cache.inner().clone();
-        tauri::async_runtime::block_on(async move {
-          let mut guard = inner.lock().await;
-          if let Some(handle) = guard.take() {
-            let _ = sidecar::stop(handle).await;
-          }
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::toggle_devtools,
+            commands::open_repository,
+            commands::start_recording,
+            commands::show_silence_warning,
+            batch::pick_batch_audio,
+            batch::inspect_batch_audio,
+            batch::transcribe_batch_audio,
+            commands::stop_recording,
+            commands::pause_recording,
+            commands::resume_recording,
+            commands::reset_transcript,
+            commands::get_status,
+            commands::get_debug_log,
+            commands::clear_debug_log,
+            commands::get_devices,
+            commands::get_user_settings,
+            commands::save_user_settings,
+            commands::get_app_config,
+            commands::save_fixed_config,
+            commands::save_transcript_markdown,
+            tray::complete_quit_export,
+            commands::test_azure_connectivity,
+        ])
+        .build(tauri::generate_context!())
+        .expect("error while running Meeting Notes")
+        .run(|app_handle, event| match event {
+            RunEvent::ExitRequested { .. } | RunEvent::Exit => {
+                // T-513: Den Erkennungsprozess mit beenden.
+                if let Some(detector) = app_handle.try_state::<autostart::DetectorHandle>() {
+                    let handle = detector.inner().clone();
+                    tauri::async_runtime::block_on(autostart::stop_detector(handle));
+                }
+                let cache = app_handle.state::<SidecarCache>();
+                let inner = cache.inner().clone();
+                tauri::async_runtime::block_on(async move {
+                    let mut guard = inner.lock().await;
+                    if let Some(handle) = guard.take() {
+                        let _ = sidecar::stop(handle).await;
+                    }
+                });
+            }
+            _ => {}
         });
-      }
-      _ => {}
-    });
 }
 
 /// Wrapper alias so `manage()` registers a stable type.
@@ -171,16 +169,23 @@ async fn start_detector_if_enabled(app: &tauri::AppHandle) -> Result<(), String>
                 log_skipped_meeting_start(&detected_handle);
             }
         },
-        move |payload| { let _ = end_tx.send(autostart::DetectionEvent::Ended(payload)); },
-    ).await?;
+        move |payload| {
+            let _ = end_tx.send(autostart::DetectionEvent::Ended(payload));
+        },
+    )
+    .await?;
 
     // Preserve detector event order: an old end must not overtake a new start.
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
         while let Some(event) = rx.recv().await {
             match event {
-                autostart::DetectionEvent::Started(payload) => start_recording_on_detection(&handle, payload).await,
-                autostart::DetectionEvent::Ended(payload) => stop_recording_on_meeting_end(&handle, payload).await,
+                autostart::DetectionEvent::Started(payload) => {
+                    start_recording_on_detection(&handle, payload).await
+                }
+                autostart::DetectionEvent::Ended(payload) => {
+                    stop_recording_on_meeting_end(&handle, payload).await
+                }
             }
         }
     });
@@ -223,7 +228,10 @@ async fn stop_recording_on_meeting_end(
             let entry = app.state::<AppState>().push_debug(
                 state::DebugLogEntrySource::Main,
                 state::DebugLogEntryLevel::Info,
-                format!("Audio sessions of {} ended; the automatic transcription was stopped.", payload.process_name),
+                format!(
+                    "Audio sessions of {} ended; the automatic transcription was stopped.",
+                    payload.process_name
+                ),
             );
             events::emit_debug(app, &entry);
             events::emit_meeting_ended(app, &payload);

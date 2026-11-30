@@ -7,18 +7,14 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
-use tokio::sync::{Mutex, Semaphore, SemaphorePermit};
 use tauri_plugin_shell::{process::CommandChild, ShellExt};
+use tokio::sync::{Mutex, Semaphore, SemaphorePermit};
 
 use crate::connectivity;
 use crate::events;
-use crate::settings::{
-    self, AppConfigState, AzureConfig, UserSettings,
-};
+use crate::settings::{self, AppConfigState, AzureConfig, UserSettings};
 use crate::sidecar::{self, SidecarHandle, SidecarOptions};
-use crate::state::{
-    AppState, DebugLogEntry, DebugLogEntryLevel, DebugLogEntrySource,
-};
+use crate::state::{AppState, DebugLogEntry, DebugLogEntryLevel, DebugLogEntrySource};
 
 #[allow(unused_imports)]
 pub use crate::state::{DebugLogEntryLevel as Level, DebugLogEntrySource as Source};
@@ -128,7 +124,16 @@ pub async fn start_recording(
     let _capture = gate.lock().await;
     let lifecycle = app.state::<Mutex<crate::autostart::RecordingLifecycle>>();
     let mut lifecycle = lifecycle.lock().await;
-    start_recording_with_origin(&app, &state, &mut lifecycle, None, expected_provider.as_deref(), expected_mode.as_deref(), requested_at_ms).await
+    start_recording_with_origin(
+        &app,
+        &state,
+        &mut lifecycle,
+        None,
+        expected_provider.as_deref(),
+        expected_mode.as_deref(),
+        requested_at_ms,
+    )
+    .await
 }
 
 pub(crate) async fn start_recording_for_meeting(
@@ -146,7 +151,16 @@ pub(crate) async fn start_recording_for_meeting(
     let Ok(mut lifecycle) = lifecycle.try_lock() else {
         return Ok(false);
     };
-    start_recording_with_origin(app, &app.state::<AppState>(), &mut lifecycle, Some(origin), None, None, Some(requested_at_ms)).await?;
+    start_recording_with_origin(
+        app,
+        &app.state::<AppState>(),
+        &mut lifecycle,
+        Some(origin),
+        None,
+        None,
+        Some(requested_at_ms),
+    )
+    .await?;
     Ok(true)
 }
 
@@ -159,7 +173,10 @@ async fn start_recording_with_origin(
     expected_mode: Option<&str>,
     requested_at_ms: Option<i64>,
 ) -> Result<events::TranscriptStatus, String> {
-    if app.state::<crate::tray::WindowBehavior>().protects_transcript() {
+    if app
+        .state::<crate::tray::WindowBehavior>()
+        .protects_transcript()
+    {
         return Err("Finish quitting before starting a new transcription.".into());
     }
     if state.snapshot_status().running {
@@ -170,22 +187,35 @@ async fn start_recording_with_origin(
     lifecycle.web_speech = false;
     lifecycle.sapi = false;
     lifecycle.batch_recording = None;
-    let settings::AppConfig { azure, user } = settings::load_app_config().await.map_err(|e| e.to_string())?;
+    let settings::AppConfig { azure, user } = settings::load_app_config()
+        .await
+        .map_err(|e| e.to_string())?;
     if expected_provider.is_some_and(|expected| expected != user.transcription.provider.as_str())
-        || expected_mode.is_some_and(|expected| expected != user.transcription.mode.as_str()) {
-        return Err("The saved transcription model changed. Reopen Settings before starting.".into());
+        || expected_mode.is_some_and(|expected| expected != user.transcription.mode.as_str())
+    {
+        return Err(
+            "The saved transcription model changed. Reopen Settings before starting.".into(),
+        );
     }
     if origin.is_some() && !user.auto_start.enabled {
         return Err("Automatic transcription start is disabled.".into());
     }
-    push_and_emit_debug(app, state, DebugLogEntrySource::Ipc, DebugLogEntryLevel::Info, "start_recording called.");
+    push_and_emit_debug(
+        app,
+        state,
+        DebugLogEntrySource::Ipc,
+        DebugLogEntryLevel::Info,
+        "start_recording called.",
+    );
 
     let batch = user.transcription.mode == settings::TranscriptionMode::Batch;
     if user.transcription.mode == settings::TranscriptionMode::Unsupported {
         return Err("The saved provider does not support the selected transcription mode.".into());
     }
     if !batch && user.transcription.provider == settings::RecognitionProvider::WebSpeech {
-        if origin.is_some() { return Err("Web Speech API allows manual microphone start only.".into()); }
+        if origin.is_some() {
+            return Err("Web Speech API allows manual microphone start only.".into());
+        }
         lifecycle.web_speech = true;
         let status = state.mark_started();
         events::emit_status(app, &status);
@@ -193,15 +223,27 @@ async fn start_recording_with_origin(
     }
     let (mut handle, use_sapi, batch_recording) = if batch {
         let root = settings::transcript_output_directory(&user).map_err(|err| err.to_string())?;
-        tokio::fs::create_dir_all(&root).await.map_err(|err| format!("Cannot open recording folder: {err}"))?;
+        tokio::fs::create_dir_all(&root)
+            .await
+            .map_err(|err| format!("Cannot open recording folder: {err}"))?;
         let started_at = crate::batch::capture_start(requested_at_ms, chrono::Utc::now())?;
-        let (prefix, recording) = crate::batch::recording_outputs(&root, started_at, &user.transcription)?;
-        let handle = sidecar::start_batch_recorder(app, &user, &root, &prefix, started_at.timestamp_millis()).map_err(|e| e.to_string())?;
+        let (prefix, recording) =
+            crate::batch::recording_outputs(&root, started_at, &user.transcription)?;
+        let handle = sidecar::start_batch_recorder(
+            app,
+            &user,
+            &root,
+            &prefix,
+            started_at.timestamp_millis(),
+        )
+        .map_err(|e| e.to_string())?;
         (handle, false, Some(recording))
     } else {
         let options = recording_options(azure, user)?;
         let use_sapi = options.use_sapi;
-        let handle = sidecar::start(app, options).await.map_err(|e| e.to_string())?;
+        let handle = sidecar::start(app, options)
+            .await
+            .map_err(|e| e.to_string())?;
         (handle, use_sapi, None)
     };
 
@@ -211,7 +253,13 @@ async fn start_recording_with_origin(
         Ok(lines) => lines,
         Err(error) => {
             let _ = sidecar::stop(handle).await;
-            push_and_emit_debug(app, state, DebugLogEntrySource::Sidecar, DebugLogEntryLevel::Error, &error);
+            push_and_emit_debug(
+                app,
+                state,
+                DebugLogEntrySource::Sidecar,
+                DebugLogEntryLevel::Error,
+                &error,
+            );
             return Err(error);
         }
     };
@@ -234,18 +282,32 @@ async fn start_recording_with_origin(
     lifecycle.auto_origin = origin;
     lifecycle.sapi = use_sapi;
     lifecycle.batch_recording = batch_recording;
-    let status = state.mark_started_at(lifecycle.batch_recording.as_ref().map(|recording| recording.started_at.as_str()));
+    let status = state.mark_started_at(
+        lifecycle
+            .batch_recording
+            .as_ref()
+            .map(|recording| recording.started_at.as_str()),
+    );
     events::emit_status(app, &status);
     if let Some(origin) = lifecycle.auto_origin.as_ref() {
         events::emit_meeting_detected(app, origin);
     }
     spawn_event_forwarder(app.clone(), handle.events_rx, handle.child, startup_lines);
 
-    push_and_emit_debug(app, state, DebugLogEntrySource::Status, DebugLogEntryLevel::Info, "Status changed: running.");
+    push_and_emit_debug(
+        app,
+        state,
+        DebugLogEntrySource::Status,
+        DebugLogEntryLevel::Info,
+        "Status changed: running.",
+    );
     Ok(status)
 }
 
-fn recording_options(azure: Option<AzureConfig>, user: settings::UserSettings) -> Result<SidecarOptions, String> {
+fn recording_options(
+    azure: Option<AzureConfig>,
+    user: settings::UserSettings,
+) -> Result<SidecarOptions, String> {
     let mut options = SidecarOptions {
         sample_rate: 16_000,
         use_sapi: false,
@@ -276,10 +338,16 @@ fn recording_options(azure: Option<AzureConfig>, user: settings::UserSettings) -
             options.speech_key = Some(azure.speech_key);
             options.speech_region = Some(azure.region);
             options.speech_model = azure.model;
-            options.speech_endpoint = (azure.model == settings::AzureSpeechModel::Standard).then_some(azure.endpoint);
+            options.speech_endpoint =
+                (azure.model == settings::AzureSpeechModel::Standard).then_some(azure.endpoint);
             options.proxy = azure.proxy;
         }
-        _ => return Err("The saved transcription model is unsupported. Choose a model on the start page.".into()),
+        _ => {
+            return Err(
+                "The saved transcription model is unsupported. Choose a model on the start page."
+                    .into(),
+            )
+        }
     }
     Ok(options)
 }
@@ -307,7 +375,9 @@ pub async fn stop_recording(
         return Err("Finish or cancel quitting before stopping transcription.".into());
     }
     lifecycle.auto_origin = None;
-    if std::mem::take(&mut lifecycle.web_speech) { return Ok(finish_web_recording(&app, &state)); }
+    if std::mem::take(&mut lifecycle.web_speech) {
+        return Ok(finish_web_recording(&app, &state));
+    }
     stop_recording_inner(&app, &state, false, lifecycle.batch_recording.take()).await
 }
 
@@ -319,7 +389,13 @@ pub async fn stop_recording_for_quit(app: &AppHandle) -> Result<events::Transcri
         // The renderer drains browser finals on the subsequent quit-export request.
         return Ok(finish_web_recording(app, &app.state::<AppState>()));
     }
-    stop_recording_inner(app, &app.state::<AppState>(), true, lifecycle.batch_recording.take()).await
+    stop_recording_inner(
+        app,
+        &app.state::<AppState>(),
+        true,
+        lifecycle.batch_recording.take(),
+    )
+    .await
 }
 
 /// Only the process that automatically started this recording can end it.
@@ -343,12 +419,16 @@ pub async fn stop_recording_for_meeting(
     }
     // Der automatische Stop ist einzeln abschaltbar: der Start bleibt dann
     // bestehen, die Aufnahme laeuft aber bis zum manuellen Stop weiter.
-    let user = settings::load_user_settings().await.map_err(|e| e.to_string())?;
+    let user = settings::load_user_settings()
+        .await
+        .map_err(|e| e.to_string())?;
     if !auto_stop_allowed(&user.auto_start) {
         return Ok(false);
     }
     lifecycle.auto_origin = None;
-    stop_recording_inner(app, &state, false, lifecycle.batch_recording.take()).await.map(|_| true)
+    stop_recording_inner(app, &state, false, lifecycle.batch_recording.take())
+        .await
+        .map(|_| true)
 }
 
 async fn stop_recording_inner(
@@ -357,7 +437,13 @@ async fn stop_recording_inner(
     for_quit: bool,
     batch_recording: Option<events::BatchRecording>,
 ) -> Result<events::TranscriptStatus, String> {
-    push_and_emit_debug(app, state, DebugLogEntrySource::Ipc, DebugLogEntryLevel::Info, "stop_recording called.");
+    push_and_emit_debug(
+        app,
+        state,
+        DebugLogEntrySource::Ipc,
+        DebugLogEntryLevel::Info,
+        "stop_recording called.",
+    );
 
     let cache = app.state::<Arc<Mutex<Option<SidecarHandle>>>>();
     let (tx, rx) = tokio::sync::oneshot::channel();
@@ -366,7 +452,9 @@ async fn stop_recording_inner(
         // The forwarder records a crash under this same cache lock, before
         // a confirmed Quit can mistake the now-idle session for a clean stop.
         if for_quit && guard.is_none() {
-            if let Some(error) = state.take_stop_error() { return Err(error); }
+            if let Some(error) = state.take_stop_error() {
+                return Err(error);
+            }
         }
         guard.as_mut().map(|handle| {
             handle.shutdown = Some(tx);
@@ -380,16 +468,30 @@ async fn stop_recording_inner(
     let result = if let Some(handle) = handle {
         // Keep the process current until the forwarder has drained its output.
         let result = tokio::time::timeout(std::time::Duration::from_secs(15), async {
-            sidecar::send_command(&handle, r#"{"type":"shutdown"}"#).await.map_err(|e| e.to_string())?;
-            rx.await.map_err(|_| "The transcription service disconnected before shutdown completed.".to_string())?
-        }).await.unwrap_or_else(|_| Err("The transcription service did not finish stopping within 15 seconds.".into()));
+            sidecar::send_command(&handle, r#"{"type":"shutdown"}"#)
+                .await
+                .map_err(|e| e.to_string())?;
+            rx.await.map_err(|_| {
+                "The transcription service disconnected before shutdown completed.".to_string()
+            })?
+        })
+        .await
+        .unwrap_or_else(|_| {
+            Err("The transcription service did not finish stopping within 15 seconds.".into())
+        });
         if result.is_err() {
             let mut guard = cache.lock().await;
             if is_current_sidecar(guard.as_ref(), &handle.child) {
                 guard.take();
                 drop(guard);
                 if let Err(error) = sidecar::kill(handle).await {
-                    push_and_emit_debug(app, state, DebugLogEntrySource::Sidecar, DebugLogEntryLevel::Error, error.to_string());
+                    push_and_emit_debug(
+                        app,
+                        state,
+                        DebugLogEntrySource::Sidecar,
+                        DebugLogEntryLevel::Error,
+                        error.to_string(),
+                    );
                 }
             }
         }
@@ -402,20 +504,38 @@ async fn stop_recording_inner(
 
     // Quit already presents its own failure; only remember errors it has not seen.
     let result = result.and_then(|()| match batch_recording {
-        Some(recording) if crate::batch::recording_files_complete(&recording) => Ok(Some(recording)),
+        Some(recording) if crate::batch::recording_files_complete(&recording) => {
+            Ok(Some(recording))
+        }
         Some(_) => Err("The audio recording did not finalize.".into()),
         None => Ok(None),
     });
-    let stop_error = if for_quit { None } else { result.as_ref().err().cloned() };
-    let status = state.finish_recording(stop_error, result.as_ref().ok().and_then(|path| path.clone()));
-    push_and_emit_debug(app, state, DebugLogEntrySource::Status, DebugLogEntryLevel::Info, "Status changed: stopped.");
+    let stop_error = if for_quit {
+        None
+    } else {
+        result.as_ref().err().cloned()
+    };
+    let status = state.finish_recording(
+        stop_error,
+        result.as_ref().ok().and_then(|path| path.clone()),
+    );
+    push_and_emit_debug(
+        app,
+        state,
+        DebugLogEntrySource::Status,
+        DebugLogEntryLevel::Info,
+        "Status changed: stopped.",
+    );
     events::emit_status(app, &status);
     result.map(|_| status)
 }
 
 fn require_running_recording(state: &AppState) -> Result<(), String> {
-    if state.snapshot_status().running { Ok(()) }
-    else { Err("No transcription is running.".into()) }
+    if state.snapshot_status().running {
+        Ok(())
+    } else {
+        Err("No transcription is running.".into())
+    }
 }
 
 #[cfg(test)]
@@ -434,7 +554,12 @@ mod lifecycle_tests {
         let opts = recording_options(Some(azure), user.clone()).unwrap();
         assert!(opts.use_sapi && opts.transcription.mic && opts.transcription.speaker);
         assert_eq!(opts.transcription.audio_mode, settings::AudioMode::DualMono);
-        assert!(opts.speech_key.is_none() && opts.speech_endpoint.is_none() && opts.speech_region.is_none() && opts.proxy.is_none());
+        assert!(
+            opts.speech_key.is_none()
+                && opts.speech_endpoint.is_none()
+                && opts.speech_region.is_none()
+                && opts.proxy.is_none()
+        );
         assert!(!opts.diarization && !opts.auto_language_detection && !opts.interim_results);
         assert!(recording_options(None, user.clone()).is_ok());
         user.transcription.provider = settings::RecognitionProvider::Unsupported;
@@ -445,10 +570,17 @@ mod lifecycle_tests {
     fn removed_provider_does_not_fall_back_to_azure() {
         let user: settings::UserSettings = serde_json::from_value(serde_json::json!({
             "transcription": {"provider":"windows-ai-speech"}
-        })).unwrap();
-        assert_eq!(user.transcription.provider, settings::RecognitionProvider::Unsupported);
+        }))
+        .unwrap();
+        assert_eq!(
+            user.transcription.provider,
+            settings::RecognitionProvider::Unsupported
+        );
         assert!(!user.transcription.provider.supports_batch());
-        assert!(recording_options(None, user).err().unwrap().contains("unsupported"));
+        assert!(recording_options(None, user)
+            .err()
+            .unwrap()
+            .contains("unsupported"));
     }
 
     #[tokio::test]
@@ -469,14 +601,18 @@ mod lifecycle_tests {
         drop(stop_guard);
         assert!(pause.await.unwrap().is_err());
         assert!(!state.snapshot_status().running);
-        assert!(require_running_recording(&state).is_err(), "resume uses the same guard");
+        assert!(
+            require_running_recording(&state).is_err(),
+            "resume uses the same guard"
+        );
     }
 
     #[test]
     fn shutdown_requires_a_structured_stop_ack_and_a_successful_exit() {
         let ack = serde_json::json!({"type": "status", "payload": {"phase": "stopped", "running": false}});
         let log = serde_json::json!({"type": "status", "level": "info", "code": "stopped"});
-        let paused = serde_json::json!({"type": "status", "payload": {"phase": "paused", "running": true}});
+        let paused =
+            serde_json::json!({"type": "status", "payload": {"phase": "paused", "running": true}});
         assert!(check_sidecar_shutdown(Some(0), is_sidecar_shutdown_ack(&ack)).is_ok());
         assert!(check_sidecar_shutdown(Some(0), is_sidecar_shutdown_ack(&log)).is_err());
         assert!(check_sidecar_shutdown(Some(0), is_sidecar_shutdown_ack(&paused)).is_err());
@@ -515,8 +651,16 @@ pub async fn pause_recording(
     let lifecycle = app.state::<Mutex<crate::autostart::RecordingLifecycle>>();
     let _lifecycle = lifecycle.lock().await;
     require_running_recording(&state)?;
-    if _lifecycle.batch_recording.is_some() { return Err("Batch audio recording does not support pause.".into()); }
-    push_and_emit_debug(&app, &state, DebugLogEntrySource::Ipc, DebugLogEntryLevel::Info, "pause_recording called.");
+    if _lifecycle.batch_recording.is_some() {
+        return Err("Batch audio recording does not support pause.".into());
+    }
+    push_and_emit_debug(
+        &app,
+        &state,
+        DebugLogEntrySource::Ipc,
+        DebugLogEntryLevel::Info,
+        "pause_recording called.",
+    );
 
     let cache = app.state::<Arc<Mutex<Option<SidecarHandle>>>>();
     let handle = {
@@ -550,9 +694,17 @@ pub async fn pause_recording(
     }
 
     // SAPI acknowledges only after closing its capture and discarding buffered audio.
-    if _lifecycle.sapi { return Ok(state.snapshot_status()); }
+    if _lifecycle.sapi {
+        return Ok(state.snapshot_status());
+    }
     let status = state.mark_paused();
-    push_and_emit_debug(&app, &state, DebugLogEntrySource::Status, DebugLogEntryLevel::Info, "Status changed: paused.");
+    push_and_emit_debug(
+        &app,
+        &state,
+        DebugLogEntrySource::Status,
+        DebugLogEntryLevel::Info,
+        "Status changed: paused.",
+    );
     events::emit_status(&app, &status);
     Ok(status)
 }
@@ -566,8 +718,16 @@ pub async fn resume_recording(
     let lifecycle = app.state::<Mutex<crate::autostart::RecordingLifecycle>>();
     let _lifecycle = lifecycle.lock().await;
     require_running_recording(&state)?;
-    if _lifecycle.batch_recording.is_some() { return Err("Batch audio recording does not support resume.".into()); }
-    push_and_emit_debug(&app, &state, DebugLogEntrySource::Ipc, DebugLogEntryLevel::Info, "resume_recording called.");
+    if _lifecycle.batch_recording.is_some() {
+        return Err("Batch audio recording does not support resume.".into());
+    }
+    push_and_emit_debug(
+        &app,
+        &state,
+        DebugLogEntrySource::Ipc,
+        DebugLogEntryLevel::Info,
+        "resume_recording called.",
+    );
 
     let cache = app.state::<Arc<Mutex<Option<SidecarHandle>>>>();
     let handle = {
@@ -600,27 +760,41 @@ pub async fn resume_recording(
         return Err("No sidecar is running.".into());
     }
 
-    if _lifecycle.sapi { return Ok(state.snapshot_status()); }
+    if _lifecycle.sapi {
+        return Ok(state.snapshot_status());
+    }
     let status = state.mark_resumed();
-    push_and_emit_debug(&app, &state, DebugLogEntrySource::Status, DebugLogEntryLevel::Info, "Status changed: resumed.");
+    push_and_emit_debug(
+        &app,
+        &state,
+        DebugLogEntrySource::Status,
+        DebugLogEntryLevel::Info,
+        "Status changed: resumed.",
+    );
     events::emit_status(&app, &status);
     Ok(status)
 }
 
 #[tauri::command]
-pub async fn reset_transcript(
-    app: AppHandle,
-    state: State<'_, AppState>,
-) -> Result<(), String> {
+pub async fn reset_transcript(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
     let lifecycle = app.state::<Mutex<crate::autostart::RecordingLifecycle>>();
     let _guard = lifecycle.lock().await;
-    if app.state::<crate::tray::WindowBehavior>().protects_transcript() {
+    if app
+        .state::<crate::tray::WindowBehavior>()
+        .protects_transcript()
+    {
         return Err("Finish quitting before clearing the transcript.".into());
     }
     if state.snapshot_status().running {
         return Err("Stop transcription before clearing the transcript.".into());
     }
-    push_and_emit_debug(&app, &state, DebugLogEntrySource::Ipc, DebugLogEntryLevel::Info, "reset_transcript called.");
+    push_and_emit_debug(
+        &app,
+        &state,
+        DebugLogEntrySource::Ipc,
+        DebugLogEntryLevel::Info,
+        "reset_transcript called.",
+    );
 
     // Transkript-Buffer wird vom Renderer gehalten. Hier nur ein
     // zentraler Log-Punkt + das Versenden eines optionalen
@@ -671,7 +845,13 @@ pub async fn clear_debug_log(
     state: State<'_, AppState>,
 ) -> Result<serde_json::Value, String> {
     let cleared = state.clear_debug_log();
-    push_and_emit_debug(&app, &state, DebugLogEntrySource::Main, DebugLogEntryLevel::Info, format!("Debug log cleared ({cleared} entries)."));
+    push_and_emit_debug(
+        &app,
+        &state,
+        DebugLogEntrySource::Main,
+        DebugLogEntryLevel::Info,
+        format!("Debug log cleared ({cleared} entries)."),
+    );
     Ok(serde_json::json!({ "cleared": cleared }))
 }
 
@@ -733,66 +913,69 @@ pub async fn get_devices(app: AppHandle) -> Result<DeviceSnapshot, String> {
         .map(|p| p.to_path_buf())
         .unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
 
-    let result = tauri::async_runtime::spawn_blocking(move || -> Result<Option<DeviceSnapshot>, String> {
-        let mut child = background_command(exe_path.as_os_str())
-            .arg("--list-devices")
-            .current_dir(&cwd)
-            .spawn()
-            .map_err(|e| format!("Sidecar spawn failed: {e}"))?;
+    let result =
+        tauri::async_runtime::spawn_blocking(move || -> Result<Option<DeviceSnapshot>, String> {
+            let mut child = background_command(exe_path.as_os_str())
+                .arg("--list-devices")
+                .current_dir(&cwd)
+                .spawn()
+                .map_err(|e| format!("Sidecar spawn failed: {e}"))?;
 
-        // stdout-Handle VOR kill() wegnehmen, damit die Pipe nicht
-        // geschlossen wird, bevor wir gelesen haben.
-        let mut stdout = child.stdout.take()
-            .ok_or_else(|| "The sidecar did not provide a stdout stream.".to_string())?;
-        let mut stderr = child.stderr.take();
+            // stdout-Handle VOR kill() wegnehmen, damit die Pipe nicht
+            // geschlossen wird, bevor wir gelesen haben.
+            let mut stdout = child
+                .stdout
+                .take()
+                .ok_or_else(|| "The sidecar did not provide a stdout stream.".to_string())?;
+            let mut stderr = child.stderr.take();
 
-        // Auf Prozess-Beendigung warten, max. 5 s.
-        let start = std::time::Instant::now();
-        let timeout = std::time::Duration::from_secs(5);
-        loop {
-            match child.try_wait() {
-                Ok(Some(_)) => break, // Prozess beendet
-                Ok(None) => {
-                    if start.elapsed() >= timeout {
-                        // Timeout: Prozess abwuergen, damit die
-                        // Pipes geschlossen werden und read_to_string
-                        // zurueckkehrt.
-                        let _ = child.kill();
-                        let _ = child.wait();
-                        break;
+            // Auf Prozess-Beendigung warten, max. 5 s.
+            let start = std::time::Instant::now();
+            let timeout = std::time::Duration::from_secs(5);
+            loop {
+                match child.try_wait() {
+                    Ok(Some(_)) => break, // Prozess beendet
+                    Ok(None) => {
+                        if start.elapsed() >= timeout {
+                            // Timeout: Prozess abwuergen, damit die
+                            // Pipes geschlossen werden und read_to_string
+                            // zurueckkehrt.
+                            let _ = child.kill();
+                            let _ = child.wait();
+                            break;
+                        }
+                        std::thread::sleep(std::time::Duration::from_millis(20));
                     }
-                    std::thread::sleep(std::time::Duration::from_millis(20));
+                    Err(_) => break,
                 }
-                Err(_) => break,
             }
-        }
 
-        use std::io::Read;
-        let mut out = String::new();
-        // read_to_string blockiert bis die Pipe geschlossen wird —
-        // das passiert automatisch, sobald der Sidecar exit ist.
-        let _ = stdout.read_to_string(&mut out);
+            use std::io::Read;
+            let mut out = String::new();
+            // read_to_string blockiert bis die Pipe geschlossen wird —
+            // das passiert automatisch, sobald der Sidecar exit ist.
+            let _ = stdout.read_to_string(&mut out);
 
-        if let Some(mut err) = stderr.take() {
-            let mut e = String::new();
-            let _ = err.read_to_string(&mut e);
-            if !e.trim().is_empty() {
-                eprintln!("Sidecar stderr: {e}");
+            if let Some(mut err) = stderr.take() {
+                let mut e = String::new();
+                let _ = err.read_to_string(&mut e);
+                if !e.trim().is_empty() {
+                    eprintln!("Sidecar stderr: {e}");
+                }
             }
-        }
 
-        if out.trim().is_empty() {
-            return Ok(None);
-        }
+            if out.trim().is_empty() {
+                return Ok(None);
+            }
 
-        // Die Sidecar-Ausgabe ist genau eine JSON-Lines-Zeile
-        // {"type":"device_list","payload":{...}}.
-        let snap = sidecar::find_event_payload(&out, "device_list")
-            .and_then(|payload| serde_json::from_value::<DeviceSnapshot>(payload).ok());
-        Ok(snap)
-    })
-    .await
-    .map_err(|e| format!("Device listing task: {e}"))?;
+            // Die Sidecar-Ausgabe ist genau eine JSON-Lines-Zeile
+            // {"type":"device_list","payload":{...}}.
+            let snap = sidecar::find_event_payload(&out, "device_list")
+                .and_then(|payload| serde_json::from_value::<DeviceSnapshot>(payload).ok());
+            Ok(snap)
+        })
+        .await
+        .map_err(|e| format!("Device listing task: {e}"))?;
 
     match result {
         Ok(Some(snap)) => {
@@ -849,7 +1032,11 @@ mod device_deser_tests {
             "#])
             .output()
             .expect("Hintergrundprozess muss starten");
-        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
         assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "0");
         assert_eq!(String::from_utf8_lossy(&output.stderr).trim(), "stderr-ok");
     }
@@ -883,8 +1070,14 @@ mod device_deser_tests {
             events_rx: tokio::sync::mpsc::channel(1).1,
             shutdown: None,
         };
-        assert!(!is_current_sidecar(None, &previous), "Intentional stop is not a crash");
-        assert!(!is_current_sidecar(Some(&handle), &previous), "Old events/timeouts must not affect a restarted sidecar");
+        assert!(
+            !is_current_sidecar(None, &previous),
+            "Intentional stop is not a crash"
+        );
+        assert!(
+            !is_current_sidecar(Some(&handle), &previous),
+            "Old events/timeouts must not affect a restarted sidecar"
+        );
         assert!(is_current_sidecar(Some(&handle), &current));
     }
 
@@ -893,7 +1086,9 @@ mod device_deser_tests {
         let log = serde_json::json!({
             "type": "status", "level": "info", "code": "capturing", "message": "Active: mic + speaker loopback."
         });
-        let parsed = parse_sidecar_log(&log).unwrap().expect("Flat status message must be routed as a log");
+        let parsed = parse_sidecar_log(&log)
+            .unwrap()
+            .expect("Flat status message must be routed as a log");
         assert_eq!(parsed.code, "capturing");
         let status = serde_json::json!({ "type": "status", "payload": { "phase": "started", "running": true } });
         assert!(parse_sidecar_log(&status).unwrap().is_none());
@@ -905,7 +1100,9 @@ mod device_deser_tests {
         let error = parse_sidecar_log(&value).unwrap().unwrap();
         assert_eq!(error.level, "error");
         assert_eq!(error.message, "Capture failed");
-        assert!(parse_sidecar_log(&serde_json::json!({ "type": "status", "level": "info" })).is_err());
+        assert!(
+            parse_sidecar_log(&serde_json::json!({ "type": "status", "level": "info" })).is_err()
+        );
     }
 }
 
@@ -916,8 +1113,16 @@ pub async fn get_user_settings(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<UserSettings, String> {
-    push_and_emit_debug(&app, &state, DebugLogEntrySource::Ipc, DebugLogEntryLevel::Info, "get_user_settings called.");
-    settings::load_user_settings().await.map_err(|e| e.to_string())
+    push_and_emit_debug(
+        &app,
+        &state,
+        DebugLogEntrySource::Ipc,
+        DebugLogEntryLevel::Info,
+        "get_user_settings called.",
+    );
+    settings::load_user_settings()
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -926,10 +1131,24 @@ pub async fn save_user_settings(
     state: State<'_, AppState>,
     settings: UserSettings,
 ) -> Result<UserSettings, String> {
-    push_and_emit_debug(&app, &state, DebugLogEntrySource::Ipc, DebugLogEntryLevel::Info, "save_user_settings called.");
-    let saved = settings::save_user_settings(settings).await.map_err(|e| e.to_string())?;
+    push_and_emit_debug(
+        &app,
+        &state,
+        DebugLogEntrySource::Ipc,
+        DebugLogEntryLevel::Info,
+        "save_user_settings called.",
+    );
+    let saved = settings::save_user_settings(settings)
+        .await
+        .map_err(|e| e.to_string())?;
     crate::tray::apply_window_settings(&app, &saved.window);
-    push_and_emit_debug(&app, &state, DebugLogEntrySource::Main, DebugLogEntryLevel::Info, "User settings saved.");
+    push_and_emit_debug(
+        &app,
+        &state,
+        DebugLogEntrySource::Main,
+        DebugLogEntryLevel::Info,
+        "User settings saved.",
+    );
     Ok(saved)
 }
 
@@ -940,8 +1159,16 @@ pub async fn get_app_config(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<AppConfigState, String> {
-    push_and_emit_debug(&app, &state, DebugLogEntrySource::Ipc, DebugLogEntryLevel::Info, "get_app_config called.");
-    settings::get_app_config_state().await.map_err(|e| e.to_string())
+    push_and_emit_debug(
+        &app,
+        &state,
+        DebugLogEntrySource::Ipc,
+        DebugLogEntryLevel::Info,
+        "get_app_config called.",
+    );
+    settings::get_app_config_state()
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -950,10 +1177,26 @@ pub async fn save_fixed_config(
     state: State<'_, AppState>,
     config: AzureConfig,
 ) -> Result<AppConfigState, String> {
-    push_and_emit_debug(&app, &state, DebugLogEntrySource::Ipc, DebugLogEntryLevel::Info, "save_fixed_config called.");
-    settings::save_azure_config(config).await.map_err(|e| e.to_string())?;
-    push_and_emit_debug(&app, &state, DebugLogEntrySource::Main, DebugLogEntryLevel::Info, "Azure configuration saved.");
-    settings::get_app_config_state().await.map_err(|e| e.to_string())
+    push_and_emit_debug(
+        &app,
+        &state,
+        DebugLogEntrySource::Ipc,
+        DebugLogEntryLevel::Info,
+        "save_fixed_config called.",
+    );
+    settings::save_azure_config(config)
+        .await
+        .map_err(|e| e.to_string())?;
+    push_and_emit_debug(
+        &app,
+        &state,
+        DebugLogEntrySource::Main,
+        DebugLogEntryLevel::Info,
+        "Azure configuration saved.",
+    );
+    settings::get_app_config_state()
+        .await
+        .map_err(|e| e.to_string())
 }
 
 // ---------- transcript export ----------
@@ -967,12 +1210,24 @@ pub async fn save_transcript_markdown(
     state: State<'_, AppState>,
     markdown: String,
 ) -> Result<String, String> {
-    push_and_emit_debug(&app, &state, DebugLogEntrySource::Ipc, DebugLogEntryLevel::Info, "save_transcript_markdown called.");
+    push_and_emit_debug(
+        &app,
+        &state,
+        DebugLogEntrySource::Ipc,
+        DebugLogEntryLevel::Info,
+        "save_transcript_markdown called.",
+    );
     let path = settings::write_transcript_markdown(&markdown)
         .await
         .map_err(|e| e.to_string())?;
     let path = path.to_string_lossy().into_owned();
-    push_and_emit_debug(&app, &state, DebugLogEntrySource::Main, DebugLogEntryLevel::Info, format!("Transcript saved as Markdown: {path}"));
+    push_and_emit_debug(
+        &app,
+        &state,
+        DebugLogEntrySource::Main,
+        DebugLogEntryLevel::Info,
+        format!("Transcript saved as Markdown: {path}"),
+    );
     Ok(path)
 }
 
@@ -1000,11 +1255,15 @@ pub async fn test_azure_connectivity(
         if provider.as_str() != Some("windows-sapi") {
             return Err("This model does not use the native connection test.".into());
         }
-        let language = value.get("language").and_then(|v| v.as_str()).unwrap_or("de-DE");
+        let language = value
+            .get("language")
+            .and_then(|v| v.as_str())
+            .unwrap_or("de-DE");
         return test_sapi_readiness(&app, language).await;
     }
-    let config: AzureConfig = serde_json::from_value(value.clone())
-        .map_err(|_| "Invalid Azure configuration. Check the model, region, speech key, endpoint and proxy.")?;
+    let config: AzureConfig = serde_json::from_value(value.clone()).map_err(|_| {
+        "Invalid Azure configuration. Check the model, region, speech key, endpoint and proxy."
+    })?;
     config.check_connection_fields()?;
     if let Some(proxy) = config.proxy.as_ref() {
         connectivity::configured_proxy(proxy)?;
@@ -1020,20 +1279,40 @@ pub async fn test_azure_connectivity(
         &state,
         DebugLogEntrySource::Ipc,
         DebugLogEntryLevel::Info,
-        format!("test_azure_connectivity(model={}) called.", config.model.as_str()),
+        format!(
+            "test_azure_connectivity(model={}) called.",
+            config.model.as_str()
+        ),
     );
 
-    let audio = value.get("transcription").cloned()
+    let audio = value
+        .get("transcription")
+        .cloned()
         .map(serde_json::from_value::<settings::TranscriptionSettings>)
-        .transpose().map_err(|_| "Invalid transcription settings.")?.unwrap_or_default();
-    let diarization = value.get("diarization").map(settings::deserialize_diarization)
-        .transpose().map_err(|_| "Invalid speaker recognition settings.")?.unwrap_or(true);
-    let auto_language_detection = value.get("autoLanguageDetection").and_then(|v| v.as_bool()).unwrap_or(true);
+        .transpose()
+        .map_err(|_| "Invalid transcription settings.")?
+        .unwrap_or_default();
+    let diarization = value
+        .get("diarization")
+        .map(settings::deserialize_diarization)
+        .transpose()
+        .map_err(|_| "Invalid speaker recognition settings.")?
+        .unwrap_or(true);
+    let auto_language_detection = value
+        .get("autoLanguageDetection")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(true);
     let start = std::time::Instant::now();
     let (mut result, speech) = tokio::join!(
         async {
             if config.model == settings::AzureSpeechModel::Standard {
-                connectivity::diagnose(&config.endpoint, &config.speech_key, &language, config.proxy.as_ref()).await
+                connectivity::diagnose(
+                    &config.endpoint,
+                    &config.speech_key,
+                    &language,
+                    config.proxy.as_ref(),
+                )
+                .await
             } else {
                 connectivity::ConnectivityResult {
                     steps: vec![connectivity::Step {
@@ -1045,7 +1324,14 @@ pub async fn test_azure_connectivity(
                 }
             }
         },
-        sidecar::diagnose_speech(&app, &config, &language, &audio, diarization, auto_language_detection),
+        sidecar::diagnose_speech(
+            &app,
+            &config,
+            &language,
+            &audio,
+            diarization,
+            auto_language_detection
+        ),
     );
     match speech {
         Ok(speech) => {
@@ -1062,9 +1348,15 @@ pub async fn test_azure_connectivity(
     result.latency_ms = start.elapsed().as_millis() as u64;
     if !result.reachable {
         result.error = Some(match result.https_reachable {
-            Some(https) => format!("HTTPS: {}; Speech/WSS: {}. See the separate diagnostic steps.",
+            Some(https) => format!(
+                "HTTPS: {}; Speech/WSS: {}. See the separate diagnostic steps.",
                 if https { "reachable" } else { "failed" },
-                if result.speech_reachable { "reachable" } else { "failed" }),
+                if result.speech_reachable {
+                    "reachable"
+                } else {
+                    "failed"
+                }
+            ),
             None => "MAI Transcribe Speech/WSS failed. See the diagnostic steps.".into(),
         });
     }
@@ -1076,7 +1368,10 @@ pub async fn test_azure_connectivity(
 
 // ---------- clipboard ----------
 
-async fn test_sapi_readiness(app: &AppHandle, language: &str) -> Result<connectivity::ConnectivityResult, String> {
+async fn test_sapi_readiness(
+    app: &AppHandle,
+    language: &str,
+) -> Result<connectivity::ConnectivityResult, String> {
     let label = "Windows SAPI";
     let start = std::time::Instant::now();
     let path = sidecar::resolve_sidecar_path(app).map_err(|e| e.to_string())?;
@@ -1084,19 +1379,34 @@ async fn test_sapi_readiness(app: &AppHandle, language: &str) -> Result<connecti
     command.args(["--test-sapi", "--language", language]);
     command.env_remove("MEETING_NOTES_SPEECH_KEY");
     command.kill_on_drop(true);
-    let output = tokio::time::timeout(std::time::Duration::from_secs(12), command.output()).await
+    let output = tokio::time::timeout(std::time::Duration::from_secs(12), command.output())
+        .await
         .map_err(|_| format!("{label} did not report availability within 12 seconds."))?
         .map_err(|e| format!("The {label} check could not start: {e}"))?;
-    let payload = sidecar::find_event_payload(&String::from_utf8_lossy(&output.stdout), "sapi_probe")
-        .ok_or_else(|| format!("{label} did not report availability."))?;
-    let ready = payload.get("ready").and_then(|v| v.as_bool()) == Some(true) && output.status.success();
-    let detail = payload.get("detail").and_then(|v| v.as_str()).map(str::to_string)
+    let payload =
+        sidecar::find_event_payload(&String::from_utf8_lossy(&output.stdout), "sapi_probe")
+            .ok_or_else(|| format!("{label} did not report availability."))?;
+    let ready =
+        payload.get("ready").and_then(|v| v.as_bool()) == Some(true) && output.status.success();
+    let detail = payload
+        .get("detail")
+        .and_then(|v| v.as_str())
+        .map(str::to_string)
         .unwrap_or_else(|| format!("{label} availability could not be determined."));
     Ok(connectivity::ConnectivityResult {
-        reachable: ready, speech_reachable: ready,
+        reachable: ready,
+        speech_reachable: ready,
         latency_ms: start.elapsed().as_millis() as u64,
         error: (!ready).then(|| detail.clone()),
-        steps: vec![connectivity::Step { step: label.into(), status: if ready { connectivity::StepStatus::Ok } else { connectivity::StepStatus::Error }, detail }],
+        steps: vec![connectivity::Step {
+            step: label.into(),
+            status: if ready {
+                connectivity::StepStatus::Ok
+            } else {
+                connectivity::StepStatus::Error
+            },
+            detail,
+        }],
         ..Default::default()
     })
 }
@@ -1125,7 +1435,9 @@ fn check_sidecar_shutdown(code: Option<i32>, acknowledged: bool) -> Result<(), S
     if code == Some(0) && acknowledged {
         Ok(())
     } else {
-        Err(format!("The transcription service exited without completing shutdown (exit: {code:?})."))
+        Err(format!(
+            "The transcription service exited without completing shutdown (exit: {code:?})."
+        ))
     }
 }
 
@@ -1151,8 +1463,12 @@ fn spawn_event_forwarder(
                 tauri_plugin_shell::process::CommandEvent::Stdout(bytes) => {
                     let text = String::from_utf8_lossy(&bytes);
                     for line in text.lines() {
-                        if line.is_empty() { continue; }
-                        if !is_current_sidecar(cache.lock().await.as_ref(), &child) { return; }
+                        if line.is_empty() {
+                            continue;
+                        }
+                        if !is_current_sidecar(cache.lock().await.as_ref(), &child) {
+                            return;
+                        }
                         acknowledged_shutdown |= forward_sidecar_line(&app_handle, line);
                     }
                 }
@@ -1175,10 +1491,13 @@ fn spawn_event_forwarder(
                 }
                 tauri_plugin_shell::process::CommandEvent::Terminated(payload) => {
                     let mut guard = cache.lock().await;
-                    if !is_current_sidecar(guard.as_ref(), &child) { return; }
+                    if !is_current_sidecar(guard.as_ref(), &child) {
+                        return;
+                    }
                     let shutdown = guard.take().and_then(|handle| handle.shutdown);
                     if let Some(shutdown) = shutdown {
-                        let _ = shutdown.send(check_sidecar_shutdown(payload.code, acknowledged_shutdown));
+                        let _ = shutdown
+                            .send(check_sidecar_shutdown(payload.code, acknowledged_shutdown));
                         return;
                     }
                     let exit_code = payload.code;
@@ -1194,7 +1513,10 @@ fn spawn_event_forwarder(
                     events::emit_debug(&app_handle, &entry);
                     events::emit_sidecar_crashed(
                         &app_handle,
-                        &events::SidecarCrashedPayload { exit_code, last_error: None },
+                        &events::SidecarCrashedPayload {
+                            exit_code,
+                            last_error: None,
+                        },
                     );
                 }
                 _ => {
@@ -1214,7 +1536,9 @@ struct SidecarLog {
 }
 
 fn parse_sidecar_log(parsed: &serde_json::Value) -> Result<Option<SidecarLog>, serde_json::Error> {
-    if parsed.get("level").is_none() { return Ok(None); }
+    if parsed.get("level").is_none() {
+        return Ok(None);
+    }
     serde_json::from_value(parsed.clone()).map(Some)
 }
 
@@ -1246,7 +1570,9 @@ fn forward_sidecar_line(app: &AppHandle, line: &str) -> bool {
         }
     };
     // Publish the stopped status after the shell has drained both pipes.
-    if is_sidecar_shutdown_ack(&parsed) { return true; }
+    if is_sidecar_shutdown_ack(&parsed) {
+        return true;
+    }
     let ty = parsed.get("type").and_then(|v| v.as_str()).unwrap_or("");
     match parse_sidecar_log(&parsed) {
         Ok(Some(log)) => {
@@ -1262,7 +1588,10 @@ fn forward_sidecar_line(app: &AppHandle, line: &str) -> bool {
             );
             events::emit_debug(app, &entry);
             if log.level == "error" {
-                events::emit_error(app, &serde_json::json!({ "code": log.code, "message": log.message }));
+                events::emit_error(
+                    app,
+                    &serde_json::json!({ "code": log.code, "message": log.message }),
+                );
             }
             return false;
         }
@@ -1277,7 +1606,10 @@ fn forward_sidecar_line(app: &AppHandle, line: &str) -> bool {
         }
         Ok(None) => {}
     }
-    let payload = parsed.get("payload").cloned().unwrap_or(serde_json::Value::Null);
+    let payload = parsed
+        .get("payload")
+        .cloned()
+        .unwrap_or(serde_json::Value::Null);
 
     match ty {
         "audio_activity" => {
@@ -1303,8 +1635,13 @@ fn forward_sidecar_line(app: &AppHandle, line: &str) -> bool {
                 (Some("paused"), Some(true)) => app.state::<AppState>().mark_paused(),
                 (Some("resumed"), Some(true)) => app.state::<AppState>().mark_resumed(),
                 _ => {
-                    push_and_emit_debug(app, &app.state::<AppState>(), DebugLogEntrySource::Sidecar,
-                        DebugLogEntryLevel::Warn, "Unexpected sidecar recording status.");
+                    push_and_emit_debug(
+                        app,
+                        &app.state::<AppState>(),
+                        DebugLogEntrySource::Sidecar,
+                        DebugLogEntryLevel::Warn,
+                        "Unexpected sidecar recording status.",
+                    );
                     return false;
                 }
             };

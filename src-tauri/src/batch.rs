@@ -7,14 +7,16 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_dialog::DialogExt;
 
+use crate::state::{DebugLogEntryLevel, DebugLogEntrySource};
 use crate::{commands, connectivity, events::BatchRecording, settings, sidecar, state::AppState};
 use settings::{AzureSpeechModel, RecognitionProvider};
-use crate::state::{DebugLogEntryLevel, DebugLogEntrySource};
 
 #[tauri::command]
 pub async fn pick_batch_audio(app: AppHandle) -> Result<Option<String>, String> {
     let mut dialog = app.dialog().file().add_filter("WAV audio", &["wav"]);
-    let user = settings::load_user_settings().await.map_err(|err| err.to_string())?;
+    let user = settings::load_user_settings()
+        .await
+        .map_err(|err| err.to_string())?;
     let directory = settings::transcript_output_directory(&user).map_err(|err| err.to_string())?;
     if directory.is_dir() {
         dialog = dialog.set_directory(directory);
@@ -224,18 +226,42 @@ pub async fn transcribe_batch_audio(
     expected_model: Option<String>,
 ) -> Result<Vec<BatchSegment>, String> {
     let state = app.state::<AppState>();
-    commands::push_and_emit_debug(&app, &state, DebugLogEntrySource::Ipc, DebugLogEntryLevel::Info,
-        format!("File transcription requested for {} WAV track(s).", tracks.len()));
+    commands::push_and_emit_debug(
+        &app,
+        &state,
+        DebugLogEntrySource::Ipc,
+        DebugLogEntryLevel::Info,
+        format!(
+            "File transcription requested for {} WAV track(s).",
+            tracks.len()
+        ),
+    );
     let result = run_batch_audio(&app, tracks, expected_provider, expected_model).await;
     match &result {
         Ok(segments) => {
-            commands::push_and_emit_debug(&app, &state, DebugLogEntrySource::Main,
-                if segments.is_empty() { DebugLogEntryLevel::Warn } else { DebugLogEntryLevel::Info },
-                format!("File transcription completed with {} recognized segments.", segments.len()));
+            commands::push_and_emit_debug(
+                &app,
+                &state,
+                DebugLogEntrySource::Main,
+                if segments.is_empty() {
+                    DebugLogEntryLevel::Warn
+                } else {
+                    DebugLogEntryLevel::Info
+                },
+                format!(
+                    "File transcription completed with {} recognized segments.",
+                    segments.len()
+                ),
+            );
         }
         Err(_) => {
-            commands::push_and_emit_debug(&app, &state, DebugLogEntrySource::Main, DebugLogEntryLevel::Error,
-                "File transcription failed. See the error notification for details.");
+            commands::push_and_emit_debug(
+                &app,
+                &state,
+                DebugLogEntrySource::Main,
+                DebugLogEntryLevel::Error,
+                "File transcription failed. See the error notification for details.",
+            );
         }
     }
     result
@@ -265,13 +291,33 @@ async fn run_batch_audio(
     if !provider.supports_batch() {
         return Err("Select a supported Batch model before transcribing.".into());
     }
-    let requested_model = if provider == RecognitionProvider::WindowsSapi { Some("windows-sapi") } else { expected_model.as_deref() };
-    if user.file_transcription.as_ref().is_some_and(|file| Some(file.model.as_str()) != requested_model) {
+    let requested_model = if provider == RecognitionProvider::WindowsSapi {
+        Some("windows-sapi")
+    } else {
+        expected_model.as_deref()
+    };
+    if user
+        .file_transcription
+        .as_ref()
+        .is_some_and(|file| Some(file.model.as_str()) != requested_model)
+    {
         return Err("The saved file transcription model changed. Select the model again before transcribing.".into());
     }
-    let (language, auto_language, diarization) = user.file_transcription.as_ref()
-        .map(|file| (file.language.as_str(), file.auto_language_detection, file.diarization))
-        .unwrap_or((&user.language, user.auto_language_detection, user.diarization));
+    let (language, auto_language, diarization) = user
+        .file_transcription
+        .as_ref()
+        .map(|file| {
+            (
+                file.language.as_str(),
+                file.auto_language_detection,
+                file.diarization,
+            )
+        })
+        .unwrap_or((
+            &user.language,
+            user.auto_language_detection,
+            user.diarization,
+        ));
     validate_tracks(&tracks).await?;
     let azure = if provider == RecognitionProvider::Azure {
         let mut config = azure.ok_or(
@@ -285,7 +331,11 @@ async fn run_batch_audio(
         if config.region.trim().is_empty() || config.speech_key.trim().is_empty() {
             return Err("Enter the Azure region and speech key.".into());
         }
-        config.endpoint = config.batch_endpoint.take().filter(|endpoint| !endpoint.trim().is_empty()).unwrap_or(config.endpoint);
+        config.endpoint = config
+            .batch_endpoint
+            .take()
+            .filter(|endpoint| !endpoint.trim().is_empty())
+            .unwrap_or(config.endpoint);
         if let Some(proxy) = config.proxy.as_ref() {
             connectivity::configured_proxy(proxy)?;
         }
@@ -298,9 +348,16 @@ async fn run_batch_audio(
     let multiple = tracks.len() > 1;
     for track in tracks {
         let source = track.source.as_str();
-        let model = azure.as_ref().map_or(provider.as_str(), |config| config.model.as_str());
-        commands::push_and_emit_debug(app, &app.state::<AppState>(), DebugLogEntrySource::Sidecar, DebugLogEntryLevel::Info,
-            format!("Transcribing {source} WAV with {model}."));
+        let model = azure
+            .as_ref()
+            .map_or(provider.as_str(), |config| config.model.as_str());
+        commands::push_and_emit_debug(
+            app,
+            &app.state::<AppState>(),
+            DebugLogEntrySource::Sidecar,
+            DebugLogEntryLevel::Info,
+            format!("Transcribing {source} WAV with {model}."),
+        );
         let origin = track.started_at.ok_or("Missing start time.")?;
         let mut command =
             tokio::process::Command::from(commands::background_command(exe.as_os_str()));
@@ -313,7 +370,11 @@ async fn run_batch_audio(
                 "--language",
                 language,
                 "--diarization-speaker",
-                if provider == RecognitionProvider::Azure && diarization { "true" } else { "false" },
+                if provider == RecognitionProvider::Azure && diarization {
+                    "true"
+                } else {
+                    "false"
+                },
                 "--auto-language-detection",
                 if provider == RecognitionProvider::Azure && auto_language {
                     "true"
@@ -360,10 +421,22 @@ async fn run_batch_audio(
             .map_err(|err| format!("The file transcription worker could not start: {err}"))?;
         for line in output.stdout.split(|byte| *byte == b'\n') {
             if let Ok(event) = serde_json::from_slice::<serde_json::Value>(line) {
-                if event["code"] == "BATCH_SAPI_DIAGNOSTICS" || event["code"] == "BATCH_TRANSCRIPTION_FAILED" {
+                if event["code"] == "BATCH_SAPI_DIAGNOSTICS"
+                    || event["code"] == "BATCH_TRANSCRIPTION_FAILED"
+                {
                     if let Some(message) = event["message"].as_str() {
-                        let level = if event["level"] == "error" { DebugLogEntryLevel::Error } else { DebugLogEntryLevel::Info };
-                        commands::push_and_emit_debug(app, &app.state::<AppState>(), DebugLogEntrySource::Sidecar, level, message);
+                        let level = if event["level"] == "error" {
+                            DebugLogEntryLevel::Error
+                        } else {
+                            DebugLogEntryLevel::Info
+                        };
+                        commands::push_and_emit_debug(
+                            app,
+                            &app.state::<AppState>(),
+                            DebugLogEntrySource::Sidecar,
+                            level,
+                            message,
+                        );
                     }
                 }
             }

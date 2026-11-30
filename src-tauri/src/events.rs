@@ -63,40 +63,40 @@ pub struct FixedConfigStatus {
 }
 
 pub fn emit_status(app: &AppHandle, status: &TranscriptStatus) {
-  crate::tray::update_recording_indicator(app);
-  let _ = app.emit(EVENT_STATUS, status);
+    crate::tray::update_recording_indicator(app);
+    let _ = app.emit(EVENT_STATUS, status);
 }
 
 pub fn emit_debug(app: &AppHandle, entry: &DebugLogEntry) {
-  let _ = app.emit(EVENT_DEBUG, entry);
+    let _ = app.emit(EVENT_DEBUG, entry);
 }
 
 pub fn emit_segment<T: Serialize + Clone>(app: &AppHandle, payload: &T) {
-  let _ = app.emit(EVENT_SEGMENT, payload);
+    let _ = app.emit(EVENT_SEGMENT, payload);
 }
 
 pub fn emit_error<T: Serialize + Clone>(app: &AppHandle, payload: &T) {
-  let _ = app.emit(EVENT_ERROR, payload);
+    let _ = app.emit(EVENT_ERROR, payload);
 }
 
 pub fn emit_sidecar_crashed(app: &AppHandle, payload: &SidecarCrashedPayload) {
-  let _ = app.emit(EVENT_SIDECAR_CRASHED, payload);
+    let _ = app.emit(EVENT_SIDECAR_CRASHED, payload);
 }
 
 pub fn emit_fixed_config_status(app: &AppHandle, status: &FixedConfigStatus) {
-  let _ = app.emit(EVENT_FIXED_CONFIG_STATUS, status);
+    let _ = app.emit(EVENT_FIXED_CONFIG_STATUS, status);
 }
 
 pub fn emit_connectivity_result<T: Serialize + Clone>(app: &AppHandle, payload: &T) {
-  let _ = app.emit(EVENT_CONNECTIVITY_RESULT, payload);
+    let _ = app.emit(EVENT_CONNECTIVITY_RESULT, payload);
 }
 
 /// Meldet eine Meeting-Erkennung an den Renderer (T-513).
 pub fn emit_meeting_detected<T: Serialize + Clone>(app: &AppHandle, payload: &T) {
-  let _ = app.emit(EVENT_MEETING_DETECTED, payload);
+    let _ = app.emit(EVENT_MEETING_DETECTED, payload);
 }
 
 /// Meldet das Ende einer Meeting-Sitzung an den Renderer (T-513).
 pub fn emit_meeting_ended<T: Serialize + Clone>(app: &AppHandle, payload: &T) {
-  let _ = app.emit(EVENT_MEETING_ENDED, payload);
+    let _ = app.emit(EVENT_MEETING_ENDED, payload);
 }
