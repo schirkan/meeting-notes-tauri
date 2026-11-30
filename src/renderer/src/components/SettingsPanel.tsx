@@ -95,11 +95,11 @@ export function SettingsPanel(props: SettingsPanelProps) {
                 const stopOnSilence = event.currentTarget.checked
                 setSettings((prev) => ({ ...prev, autoStart: { ...prev.autoStart, stopOnSilence } }))
               }} />
-            <span>Stop automatically after silence</span>
+            <span>Stop automatically after silence (in minutes)</span>
           </label>
           <label title="Minutes without audio before the 60-second stop warning">
-            Silence timer (minutes)
             <input type="number" min="1" max="120" step="1" value={settings.autoStart.silenceMinutes}
+              aria-label="Silence timer in minutes"
               disabled={statusRunning || !settings.autoStart.stopOnSilence}
               onChange={(event) => {
                 const silenceMinutes = event.currentTarget.valueAsNumber

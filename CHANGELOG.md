@@ -8,6 +8,8 @@
 - The C# sidecar validation now runs in CI and before every release: 746 assertions against the sources and 759 against the published single-file binary. Only the microphone-session probes need real audio hardware and are skipped without a capture device.
 
 ### Changed
+- The Azure settings use the Azure portal names: **Speech recognition endpoint (stt)** for the live endpoint and **Resource endpoint** for the file transcription endpoint. Both fields sit next to each other.
+- The silence timer has no own label any more; **Stop automatically after silence (in minutes)** carries the unit and the minute field stands next to it.
 - Internal cleanup: removed unused error catalog, settings validators, icon paths and return values; the device and connectivity payloads each have one type definition instead of three.
 - The spec index lists every spec file, and a broken link can no longer be produced by the generated overview.
 
