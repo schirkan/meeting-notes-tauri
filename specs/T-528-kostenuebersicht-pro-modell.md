@@ -76,5 +76,6 @@ und verlinkt die Quelle.
 - `npm run lint` (Biome) - ohne Befund
 - `npm test` - gruen (Node/UI, inklusive Cost-Dialog-Test)
 - `npm run check:specs` - Spec-Konsistenz OK
+- GitHub-Actions-Lauf `46379200662` (30.11.2026, `e119bf9`) ist gruen: TypeScript, Rust, C#-Build und C#-Sidecar-Validierung.
 - Preisquelle: Azure-Preisliste "Speech Model Prices", Region Sweden Central,
   Waehrung EUR, gelesen am 30.11.2026 (Preiskarten der Seite je Region).

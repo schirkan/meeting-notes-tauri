@@ -53,4 +53,5 @@ erlaubt, Modell oder Sprache nicht unterstuetzt), beenden die Sitzung sofort.
 - `node --test tests/web-speech.test.mjs` - 10 Tests gruen
 - `npm run typecheck` - ohne Fehler
 - `npm run lint` (Biome) - ohne Befund
-- `npm test` - Node/UI-Suite gruen
+- `npm test` - 139 Node/UI-Tests gruen
+- GitHub-Actions-Lauf `46379200662` (30.11.2026, `e119bf9`) ist gruen: TypeScript, Rust, C#-Build und C#-Sidecar-Validierung.
