@@ -32,8 +32,8 @@ export function ConfigPanel(props: ConfigPanelProps) {
       )}
 
       <div className="settings-block">
-        <label className="full-field" title={liveEndpointRequired ? 'Endpoint for Azure Speech live transcription' : 'Used only by Azure Speech live transcription'}>
-          Endpoint
+        <label title={liveEndpointRequired ? 'Endpoint of your Azure Speech resource for live speech recognition, for example https://<resource>.cognitiveservices.azure.com' : 'Used only by Azure Speech live transcription'}>
+          Speech recognition endpoint (stt)
           <input
             type="text"
             value={configDraft.endpoint}
@@ -43,8 +43,8 @@ export function ConfigPanel(props: ConfigPanelProps) {
           />
         </label>
 
-        <label className="full-field" title="HTTPS endpoint from your Azure Speech resource. Do not use the regional live endpoint or include a path.">
-          File transcription endpoint
+        <label title="HTTPS endpoint of your Azure Speech resource without a path. Used for file transcription.">
+          Resource endpoint
           <input type="text" value={configDraft.batchEndpoint} placeholder="https://<resource>.cognitiveservices.azure.com"
             disabled={statusRunning} onChange={(event) => {
               const batchEndpoint = event.currentTarget.value

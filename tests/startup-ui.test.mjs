@@ -261,7 +261,7 @@ test('settings drafts are isolated, warn on close, discard and only persist on s
     const hideFromTaskbar = dialog.getByRole('checkbox', { name: 'Hide from taskbar', exact: true })
     await page.waitForFunction(() => document.activeElement?.classList.contains('settings-save-button'))
     await hideFromTaskbar.uncheck()
-    await dialog.getByLabel('Endpoint', { exact: true }).fill('https://draft.test')
+    await dialog.getByLabel('Speech recognition endpoint (stt)', { exact: true }).fill('https://draft.test')
     await dialog.getByRole('checkbox', { name: 'Save transcript automatically', exact: true }).uncheck()
     assert.equal(await page.evaluate(() => window.lastSavedSettings), undefined)
     assert.equal(await page.evaluate(() => window.lastSavedConfig), undefined)
@@ -282,7 +282,7 @@ test('settings drafts are isolated, warn on close, discard and only persist on s
     assert.equal(await page.evaluate(() => window.lastSavedSettings.transcript.markdownExport.enabled), true)
     assert.equal(await page.evaluate(() => window.lastSavedConfig), undefined)
     await reopenSettings(page)
-    assert.equal(await dialog.getByLabel('Endpoint', { exact: true }).inputValue(), validConfig.endpoint)
+    assert.equal(await dialog.getByLabel('Speech recognition endpoint (stt)', { exact: true }).inputValue(), validConfig.endpoint)
     await hideFromTaskbar.uncheck()
     await dialog.getByRole('button', { name: 'Save', exact: true }).click()
     await dialog.waitFor({ state: 'hidden' })
@@ -399,7 +399,7 @@ test('web context menus are suppressed except in text fields and editable conten
     assert.equal(await prevented(page.getByRole('checkbox', { name: 'Transcribe microphone', exact: true })), true)
     assert.equal(await prevented(page.getByRole('combobox', { name: 'Microphone', exact: true })), true)
     await page.getByRole('button', { name: 'Open settings dialog' }).click()
-    assert.equal(await prevented(page.getByLabel('Endpoint', { exact: true })), false)
+    assert.equal(await prevented(page.getByLabel('Speech recognition endpoint (stt)', { exact: true })), false)
     assert.equal(await prevented(page.getByLabel('Speech Key', { exact: true })), false)
     assert.equal(await page.locator('main').evaluate(element => {
       const editable = document.createElement('div')
@@ -521,7 +521,7 @@ test('settings shows all sections without navigation and preserves two-column la
     const dialogBox = await dialog.boundingBox()
     assert.equal(dialogBox.width, 770)
     const [endpointBox, regionBox] = await Promise.all([
-      azure.getByLabel('Endpoint', { exact: true }).boundingBox(),
+      azure.getByLabel('Speech recognition endpoint (stt)', { exact: true }).boundingBox(),
       azure.getByLabel('Region', { exact: true }).boundingBox()
     ])
     assert.ok(endpointBox.y + endpointBox.height <= regionBox.y)
@@ -1091,7 +1091,7 @@ test('MAI selection persists and preserves Standard controls when switching back
     const live = page.getByRole('region', { name: 'Record a meeting' })
     const modelSelect = live.getByLabel('Transcription model')
     const audioMode = live.getByLabel('Audio stream mode')
-    const endpoint = settings.getByRole('textbox', { name: 'Endpoint', exact: true })
+    const endpoint = settings.getByRole('textbox', { name: 'Speech recognition endpoint (stt)', exact: true })
     const language = live.getByLabel('Primary language')
     const speakerRecognition = live.getByRole('checkbox', { name: 'Speaker recognition', exact: true })
     await modelSelect.waitFor()
@@ -1722,7 +1722,7 @@ test('Azure file-only credentials save with live Standard selected but do not en
   try {
     await page.getByRole('button', { name: 'Configure Azure', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Settings', exact: true })
-    await dialog.getByLabel('File transcription endpoint', { exact: true }).fill(batchEndpoint)
+    await dialog.getByLabel('Resource endpoint', { exact: true }).fill(batchEndpoint)
     await dialog.getByLabel('Region', { exact: true }).fill(validConfig.region)
     await dialog.getByLabel('Speech Key', { exact: true }).fill(validConfig.speechKey)
     await dialog.getByRole('button', { name: 'Save', exact: true }).click()
@@ -1745,7 +1745,7 @@ test('saving a complete configuration replaces the warning and enables recording
   const page = await openApp({ configState: { exists: false, path: 'test-config', config: null } })
   try {
     await page.getByRole('button', { name: 'Configure Azure', exact: true }).click()
-    await page.getByRole('textbox', { name: 'Endpoint', exact: true }).fill(validConfig.endpoint)
+    await page.getByRole('textbox', { name: 'Speech recognition endpoint (stt)', exact: true }).fill(validConfig.endpoint)
     await page.getByRole('textbox', { name: 'Region', exact: true }).fill(validConfig.region)
     await page.getByLabel('Speech Key', { exact: true }).fill(validConfig.speechKey)
     await page.getByRole('button', { name: 'Save', exact: true }).click()
@@ -2320,7 +2320,7 @@ test('settings without navigation preserve input focus, scroll and trap focus', 
     const dialog = page.getByRole('dialog', { name: 'Settings', exact: true })
     assert.equal(await dialog.getByRole('navigation').count(), 0)
     await page.waitForFunction(() => document.activeElement?.classList.contains('settings-save-button'))
-    const endpoint = dialog.getByRole('textbox', { name: 'Endpoint', exact: true })
+    const endpoint = dialog.getByRole('textbox', { name: 'Speech recognition endpoint (stt)', exact: true })
     await endpoint.fill('https://changed.test')
     assert.equal(await endpoint.evaluate((element) => element === document.activeElement), true)
     const before = await dialog.boundingBox()
@@ -2335,7 +2335,7 @@ test('settings without navigation preserve input focus, scroll and trap focus', 
     await page.keyboard.press('Escape')
     assert.equal(await page.getByRole('dialog').count(), 0)
     await page.getByRole('button', { name: 'Open settings dialog' }).click()
-    assert.equal(await page.getByRole('textbox', { name: 'Endpoint', exact: true }).inputValue(), validConfig.endpoint)
+    assert.equal(await page.getByRole('textbox', { name: 'Speech recognition endpoint (stt)', exact: true }).inputValue(), validConfig.endpoint)
   } finally { await page.close() }
 })
 

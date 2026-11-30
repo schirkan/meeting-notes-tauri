@@ -30,7 +30,7 @@ This README describes **v0.2.0**: the redesigned home page, local WAV recording,
 
 **Stop automatically after silence** is off by default. When enabled, it warns after five minutes of silence by default, then stops after a 60-second warning unless audio resumes or you choose **Keep recording**. The countdown waits while a modal dialog blocks access to the warning. Set the delay under **Settings → Transcription**. This applies to local recording and native live models, not Web Speech API.
 
-For Azure file transcription, set **Settings → Azure → File transcription endpoint** to your Speech resource origin, such as `https://<resource>.cognitiveservices.azure.com`. If this field is blank and your existing live endpoint is already a suitable resource endpoint, it is reused. A regional `*.stt.speech.microsoft.com` endpoint does not work for file transcription. Both modes use the configured Speech key. You can save a file-only configuration without a live endpoint; Azure Standard live transcription still needs one. For SAPI, select the language spoken in the file. If no text is recognized, listen to the selected WAV and check **Debug log** for the reported input level and rejected recognitions.
+For Azure file transcription, set **Settings → Azure → Resource endpoint** to your Speech resource origin, such as `https://<resource>.cognitiveservices.azure.com`. If this field is blank and your existing live endpoint is already a suitable resource endpoint, it is reused. A regional `*.stt.speech.microsoft.com` endpoint does not work for file transcription. Both modes use the configured Speech key. You can save a file-only configuration without a live endpoint; Azure Standard live transcription still needs one. For SAPI, select the language spoken in the file. If no text is recognized, listen to the selected WAV and check **Debug log** for the reported input level and rejected recognitions.
 
 Choose **Record for later** under **Record a meeting** to record locally, even without speech credentials or a ready model. **Start recording** and meeting auto-start share this local recording path. **Stop recording** or meeting auto-stop saves audio and fills in **Transcribe audio files**; it does not transcribe or upload it.
 
@@ -80,7 +80,7 @@ Use **Copy log** next to **Clear log** to copy the current entries as tab-separa
 
 - Windows 11, 64-bit (x64)
 - [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) — already installed on many Windows 11 systems
-- For Azure: an internet connection and an **Azure Speech resource** with a region and key. Standard live transcription and Azure file transcription also need a suitable endpoint.
+- For Azure: an internet connection and an **Azure Speech resource** with a region and key. Standard live transcription needs the **Speech recognition endpoint (stt)**, Azure file transcription the **Resource endpoint**.
 - For live capture or local recording: a microphone and/or an audio output device. Importing a WAV does not require either.
 
 ### Run the portable version
@@ -106,7 +106,7 @@ Azure Speech: [Documentation](https://learn.microsoft.com/en-us/azure/ai-service
 
 The app starts on the home page even if Azure is not configured. If the selected live Azure model requires missing configuration, a warning appears and **Configure Azure** opens Settings on demand.
 
-1. Select the live **Transcription model** on the start page. Under **Azure** in Settings, enter your region and Speech Key. **Azure Speech (standard)** also requires your Azure Speech endpoint.
+1. Select the live **Transcription model** on the start page. Under **Azure** in Settings, enter your region and Speech Key. **Azure Speech (standard)** also requires your **Speech recognition endpoint (stt)**.
 2. To use an HTTP proxy, enter its hostname or IP address and port under **Proxy**. Do not include `http://` or a path. Leave **Proxy Host** blank for a direct connection.
 3. Use **Test connection** to check connectivity. This test does not capture microphone or system audio, but it does connect to Azure.
 4. Click **Save**. Successful saving closes the dialog; errors leave it open with an explanation.

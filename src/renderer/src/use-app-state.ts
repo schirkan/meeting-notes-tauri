@@ -1193,7 +1193,7 @@ export function useAppState(aboutOpen: boolean) {
         return
       }
       if (!isBatchSpeechEndpoint(azure.batchEndpoint?.trim() || azure.endpoint, model)) {
-        reportBatchConfigurationError('In Settings > Azure > File transcription endpoint, enter your resource endpoint, for example https://<resource>.cognitiveservices.azure.com.')
+        reportBatchConfigurationError('In Settings > Azure > Resource endpoint, enter your resource endpoint, for example https://<resource>.cognitiveservices.azure.com.')
         return
       }
       const files = tracks.map(({ source, path }) => `${source === 'mic' ? 'Microphone' : 'Speaker'}: ${path}`).join('\n')

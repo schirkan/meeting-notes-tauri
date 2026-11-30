@@ -77,7 +77,7 @@ internal static class BatchTranscription
             ? @"(?:cognitiveservices\.azure\.com|api\.cognitive\.microsoft\.com)"
             : @"cognitiveservices\.azure\.com";
         if (endpoint is null || !endpoint.All(char.IsAscii) || !Regex.IsMatch(endpoint, $@"\Ahttps://{label}\.{suffix}/?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
-            throw new BatchFailure("Configure an HTTPS Azure Speech resource endpoint under Settings > Azure > File transcription endpoint (no path, credentials, query, or port).");
+            throw new BatchFailure("Configure an HTTPS Azure Speech resource endpoint under Settings > Azure > Resource endpoint (no path, credentials, query, or port).");
         return new Uri(new Uri(endpoint, UriKind.Absolute), FastApiPath);
     }
 
