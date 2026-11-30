@@ -23,6 +23,7 @@ This README describes **v0.2.0**: the redesigned home page, local WAV recording,
 - **Connection diagnostics:** Test Azure connectivity and an optional corporate proxy from the settings dialog.
 - **Application information and diagnostics:** **About** in the three-dot menu shows the app icon, repository, author and MIT license. **Dev-Tools (F12)** toggles developer tools, as does F12. Webpage right-click menus are suppressed except in text fields and editable content; native window and tray menus are unaffected.
 - **System tray:** The tray icon turns **red while transcribing**, **yellow while paused**, and returns to its original color after stopping or a sidecar crash. Right-click it for **Show** or **Quit**. **Show** and a left double-click restore and focus the main window. **Hide from taskbar** under **General** is on by default and takes effect after saving. If the system tray cannot be initialized, the window stays on the taskbar. With **Minimize to system tray on close** enabled, closing the window keeps the app, transcription, and meeting detection running. With it disabled, closing the window quits the app even when **Hide from taskbar** is on. Closing to quit or choosing **Quit** from the tray asks for confirmation while transcription is running or paused. **Cancel** leaves the session open. Confirming **Quit** stops transcription, collects the final segments, and saves them as Markdown in the configured folder before exiting, even if **Save transcript automatically** is off. No file is written if there are no final segments. If stopping or saving fails, the app stays open. After a stop failure, choose **Quit** again to save the final text collected so far; results not received from Azure cannot be recovered. You can also export manually, and write failures are shown in the app.
+- **Cost per model:** The start page links **Cost per model**, a small dialog that lists every model with what is billed and what is not. It contains no prices - prices depend on your region, your Azure contract and current promotions - and links to the official Azure Speech pricing page instead.
 - **Automatic start and stop:** The **Transcription** settings can start the selected workflow when an allowed meeting app's Windows audio sessions become active and stop it after 3 seconds of inactivity. Both options default to on. Auto-stop only applies to the session auto-started for that meeting. Web Speech is manual only. This is an audio-session heuristic, not a definitive meeting signal.
 
 ### Record now, transcribe later
@@ -170,6 +171,15 @@ With auto-start enabled, the detector watches microphone/output session
 metadata for allowed applications. That happens **locally** - no calendar is read and nothing leaves
 the machine as part of detection. The mode that starts automatically determines
 whether audio stays local or is sent to Azure.
+
+### Cost per model
+
+**Cost per model** on the start page lists the four models one below the other, each
+with a short billing statement and the extras that apply to it: live versus file
+transcription, speaker recognition, and what stays on the machine. The dialog
+holds no prices, because the app knows neither your region nor your Azure
+contract. **Open Azure pricing** opens the official price list:
+<https://azure.microsoft.com/pricing/details/cognitive-services/speech-services/>
 
 ## 🛠️ Troubleshooting
 

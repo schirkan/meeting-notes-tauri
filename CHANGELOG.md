@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- **Cost per model** on the start page: a small dialog that lists the four models one below the other with what is billed and what is not. It holds no prices, because prices depend on the region and the Azure contract, and links to the official Azure Speech pricing page.
 - Linting and formatting checks for TypeScript (Biome), Rust (rustfmt and Clippy) and C# (`dotnet format`), enforced by a GitHub Actions workflow on every push and pull request.
 - The C# sidecar validation now runs in CI and before every release: 746 assertions against the sources and 759 against the published single-file binary. Only the microphone-session probes need real audio hardware and are skipped without a capture device.
 

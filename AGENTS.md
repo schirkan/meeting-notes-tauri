@@ -26,6 +26,7 @@ Aenderungschronik, historischen Build-Messungen oder Migrationsanleitungen hier 
   fuer Live-Transkripte. Azure ist Standard; Windows SAPI
   und Web Speech API sind experimentell. Modellmatrix und offene Abnahmen: [T-523](./specs/T-523-native-windows-stt-provider.md).
 - Die neue Startseite trennt Live-/lokale Aufnahme von Dateitranskription. Lokale Aufnahme speichert eine oder zwei zeitlich ausgerichtete WAV-Spuren ohne Begleitdatei und befuellt nach erfolgreichem Stop den Dateibereich. Datei-Modelloptionen und Azure-Dateiendpunkt sind getrennt von Live: [T-525](./specs/T-525-batch-transkription-und-lokale-aufnahme.md).
+- Die Startseite verlinkt den Dialog **Cost per model**: vier Modelle untereinander mit Abrechnung und Extras, ohne feste Preise, plus Button zur offiziellen Azure-Preisliste. Siehe [T-528](./specs/T-528-kostenuebersicht-pro-modell.md).
 - Die gesamte Oberflaeche, alle Meldungen und die oeffentliche Doku sind
   englisch; Specs, `SPEC.md` und diese Datei bleiben intern deutsch.
   Siehe [T-516](./specs/T-516-englische-oberflaeche-und-oeffentliche-doku.md).
