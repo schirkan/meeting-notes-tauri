@@ -49,6 +49,11 @@ pauschales "gruen", und lokal mit Mikrofon aendert sich nichts.
 - **Ein Job mehr, nicht eine Matrix**: `ci.yml` bekommt einen vierten Job
   `sidecar`. Die vier Jobs laufen parallel auf `windows-latest`, weil der
   Sidecar eine Windows-Runtime braucht.
+- **Der Testlauf selbst muss stabil sein**: Mit dem vierten Job war der Runner
+  starker belastet, und der Silence-Countdown-Test im Renderer schlug deshalb
+  zeitweise fehl - er las den Text nach dem naechsten Sekundentick. Der Test
+  friert jetzt die Basisuhr ein; der angezeigte Wert ist damit unabhaengig von
+  der Last des Runners.
 
 ## Verifikation
 - `npm run test:sidecar` - 746 Assertions, Exitcode 0

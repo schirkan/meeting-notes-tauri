@@ -10,6 +10,9 @@
 - Internal cleanup: removed unused error catalog, settings validators, icon paths and return values; the device and connectivity payloads each have one type definition instead of three.
 - The spec index lists every spec file, and a broken link can no longer be produced by the generated overview.
 
+### Fixed
+- The silence countdown UI test no longer depends on how quickly the machine reads the countdown text, so it no longer fails intermittently on a loaded build runner.
+
 ## v0.2.0 - 2026-11-28
 
 ### Breaking change

@@ -2188,7 +2188,11 @@ test('silence warning cancels on audio and stops after an unanswered countdown',
     await page.getByRole('button', { name: 'Stop', exact: true }).waitFor()
     await page.evaluate(() => {
       const now = performance.now.bind(performance)
-      Object.defineProperty(performance, 'now', { value: () => now() + (window.silenceClockOffset ?? 0) })
+      // The countdown ticks once per second. A frozen base clock keeps the
+      // displayed seconds stable, so the assertion does not depend on how
+      // quickly the runner reads the text.
+      const frozen = now()
+      Object.defineProperty(performance, 'now', { value: () => frozen + (window.silenceClockOffset ?? 0) })
       window.silenceClockOffset = 60_000
     })
     const warning = page.locator('.silence-warning')
@@ -2221,8 +2225,11 @@ test('silence countdown waits for foreground IPC and a modal-free warning the us
     await settings.waitFor()
     await page.evaluate(() => {
       const now = performance.now.bind(performance)
+      // Frozen base clock, see above: the countdown value must not depend on
+      // the timing of the test runner.
+      const frozen = now()
       window.silenceClockOffset = 150_000
-      Object.defineProperty(performance, 'now', { value: () => now() + window.silenceClockOffset })
+      Object.defineProperty(performance, 'now', { value: () => frozen + window.silenceClockOffset })
     })
     await page.waitForTimeout(1100)
     assert.deepEqual(await page.evaluate(() => [window.silenceWarningCalls, window.lastStopCalled]), [undefined, undefined])
