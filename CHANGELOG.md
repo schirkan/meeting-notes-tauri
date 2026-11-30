@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.3.0 - 2026-11-30
 
 ### Added
 - **Cost per model** on the start page: a small dialog that lists the four models one below the other with the Azure list prices per audio hour for the region Sweden Central, read from the official price list on 30.11.2026, plus the extras of each model and a link to the price list.

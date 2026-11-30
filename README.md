@@ -10,7 +10,7 @@ also available on `main`.
 [🐛 Report an issue](https://github.com/schirkan/meeting-notes-tauri/issues) ·
 [📄 License](./LICENSE)
 
-This README describes **v0.2.0**: the redesigned home page, local WAV recording, file transcription, and experimental Windows SAPI and Web Speech models. Use the app and sidecar from the same ZIP; older sidecars are not supported. For v0.1.9, see the [v0.1.9 README](https://github.com/schirkan/meeting-notes-tauri/blob/v0.1.9/README.md).
+This README describes **v0.3.0**: the redesigned home page, local WAV recording, file transcription, experimental Windows SAPI and Web Speech models, the **Cost per model** dialog with the Azure list prices, and a Web Speech recording that survives a recoverable failure. Use the app and sidecar from the same ZIP; older sidecars are not supported. For v0.2.0, see the [v0.2.0 README](https://github.com/schirkan/meeting-notes-tauri/blob/v0.2.0/README.md).
 
 ## ✨ Features
 
