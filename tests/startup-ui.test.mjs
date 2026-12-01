@@ -382,6 +382,12 @@ test('Cost per model shows every model with its extras and opens the Azure prici
     assert.match(dialogText, /Live €0\.898\/h/)
     assert.match(dialogText, /Live and files €0\.090\/h/)
     assert.match(dialogText, /€0\.00\/h/)
+    // The Azure Speech entry names the extra cost of the speaker recognition.
+    assert.match(dialogText, /Speaker recognition adds €0\.270\/h per audio hour/)
+    assert.match(dialogText, /live €1\.168\/h, files €0\.594\/h/)
+    // MAI Transcribe separates speakers for files, but not for the live model.
+    assert.match(dialogText, /Speaker recognition works for files only/)
+    assert.ok(!dialogText.includes('Free: app'), 'The Azure Speech entry still advertises free usage')
     const boxes = await models.evaluateAll(elements => elements.map(element => element.getBoundingClientRect()))
     assert.ok(boxes.slice(1).every((box, index) => box.top >= boxes[index].bottom), 'Models are not stacked')
     await dialog.getByRole('button', { name: 'Open Azure pricing' }).click()
@@ -936,6 +942,21 @@ test('manual WAV times require a DST offset; an inspected timestamp keeps its or
     assert.deepEqual(await page.evaluate(() => window.batchCalls[0].tracks.map(track => track.startedAt)), ['2026-10-25T01:30:00.000Z', inspected])
     await page.getByRole('button', { name: 'Copy transcript', exact: true }).click()
     assert.equal(await page.evaluate(() => window.lastCopiedStart), inspected)
+  } finally { await page.close() }
+})
+
+test('the file panel keeps speaker recognition and automatic language detection for the MAI model', async () => {
+  const page = await openApp({ configState: { exists: true, path: 'test-config', config: validConfig },
+    fileTranscription: { model: 'mai-transcribe-2-streaming', language: 'de-DE', autoLanguageDetection: true, diarization: true } })
+  try {
+    const files = fileWorkflow(page)
+    const speakers = files.getByLabel('Speaker recognition')
+    const language = files.getByRole('combobox', { name: 'Language', exact: true })
+    // MAI-Transcribe-2 supports diarization and automatic language detection for files.
+    assert.equal(await speakers.isDisabled(), false)
+    assert.equal(await speakers.isChecked(), true)
+    assert.equal(await language.isDisabled(), false)
+    assert.equal(await language.inputValue(), 'auto')
   } finally { await page.close() }
 })
 

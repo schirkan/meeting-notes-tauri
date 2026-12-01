@@ -7,6 +7,14 @@ import { SpeechLanguageOptions } from './SpeechLanguageOptions'
 
 const sourceLabels = { mic: 'Microphone', speaker: 'Speaker' }
 
+// Speaker recognition per model: the Azure file API supports it for both Azure
+// models, Windows SAPI has no diarization at all.
+function diarizationHint(model: FileTranscriptionSettings['model']): string | undefined {
+  if (model === 'windows-sapi') return 'Windows SAPI does not support speaker recognition'
+  if (model === 'mai-transcribe-2-streaming') return 'Azure MAI Transcribe supports speaker recognition for files'
+  return undefined
+}
+
 type BatchAudioPanelProps = {
   slots: BatchAudioSlots
   defaults: FileTranscriptionSettings
@@ -84,7 +92,7 @@ export function BatchAudioPanel(props: BatchAudioPanelProps) {
             <SpeechLanguageOptions language={defaults.language} />
           </select>
         </label>
-        <label className="checkbox-field" title={native ? 'Windows SAPI does not support speaker recognition' : undefined}>
+        <label className="checkbox-field" title={diarizationHint(model)}>
           <input type="checkbox" checked={!native && defaults.diarization} disabled={disabled || native}
             onChange={(event) => props.onDefaultsChange({ diarization: event.currentTarget.checked })} />Speaker recognition
         </label>

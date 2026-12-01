@@ -34,7 +34,7 @@ For Azure file transcription, set **Settings → Azure → Resource endpoint** t
 
 Choose **Record for later** under **Record a meeting** to record locally, even without speech credentials or a ready model. **Start recording** and meeting auto-start share this local recording path. **Stop recording** or meeting auto-stop saves audio and fills in **Transcribe audio files**; it does not transcribe or upload it.
 
-Meeting Notes saves separate microphone and loopback WAVs in the Markdown export folder (next to the app by default), even if automatic Markdown export is off. Tracks are 16 kHz, 16-bit mono WAV, about 115 MB per track per hour. Both tracks begin at the recording start, including leading silence, and share a UTC timestamp and a unique ID in their filenames. No separate metadata file is written. Under **Transcribe audio files**, select one or two PCM WAVs, verify their start times, and choose a model. Use an explicit UTC offset to distinguish the two occurrences of a local time when clocks go back. Model, language and speaker preferences are saved separately from the recording preferences. Azure Standard, Azure MAI and Windows SAPI can merge timed segments from two tracks. Web Speech remains live-only. The **×** clears the selection without deleting the WAV. Azure asks for confirmation before uploading and requires an HTTPS Speech resource endpoint for both models. Azure Fast Transcription currently accepts files smaller than 250 MB and shorter than two hours; split longer files before importing. After stopping, use **Home** and **Transcript** in the top bar to switch views. A successfully started recording clears the displayed transcript; a failed start keeps it. Exported files remain on disk.
+Meeting Notes saves separate microphone and loopback WAVs in the Markdown export folder (next to the app by default), even if automatic Markdown export is off. Tracks are 16 kHz, 16-bit mono WAV, about 115 MB per track per hour. Both tracks begin at the recording start, including leading silence, and share a UTC timestamp and a unique ID in their filenames. No separate metadata file is written. Under **Transcribe audio files**, select one or two PCM WAVs, verify their start times, and choose a model. Use an explicit UTC offset to distinguish the two occurrences of a local time when clocks go back. Model, language and speaker preferences are saved separately from the recording preferences. Azure Standard, Azure MAI and Windows SAPI can merge timed segments from two tracks. Azure MAI Transcribe supports speaker recognition and automatic language detection for files; the live MAI model uses source-based labels instead. Web Speech remains live-only. The **×** clears the selection without deleting the WAV. Azure asks for confirmation before uploading and requires an HTTPS Speech resource endpoint for both models. Azure Fast Transcription currently accepts files smaller than 250 MB and shorter than two hours; split longer files before importing. After stopping, use **Home** and **Transcript** in the top bar to switch views. A successfully started recording clears the displayed transcript; a failed start keeps it. Exported files remain on disk.
 
 ## Screenshots
 
@@ -187,6 +187,10 @@ the Azure price list on 30.11.2026 and shown in Euro:
 | Azure MAI Transcribe (Preview) | €0.090 (promotion price until 31.12.2026) |
 | Windows SAPI | 0 € |
 | Web Speech API | 0 € |
+
+With speaker recognition the standard model costs €1.168/h live and €0.594/h
+for files. Azure MAI Transcribe separates speakers for files, not for the live
+model.
 
 List prices are not an invoice: your region, contract, discounts and free
 quota can differ. **Open Azure pricing** opens the official price list with
