@@ -168,6 +168,23 @@ stimmt mit `SHA256SUMS.txt` und den drei Hashes im Archiv ueberein. Beide
 Binaries tragen `ProductVersion` 0.3.0. Das belegt Pipeline und Assets, nicht
 eine erneute lokale Hardware- oder Live-Azure-Abnahme.
 
+### Release v0.3.1 (01.12.2026)
+
+Der Release-Pfad prueft vor dem ZIP die Lint-, Format- und Sidecar-Pruefungen
+und validiert danach das publizierte Sidecar-Binary gegen dieselben
+Assertions. [Workflow-Run 46743442645](https://github.com/schirkan/meeting-notes-tauri/actions/runs/46743442645)
+war fuer Tag-Commit `487fb21` (Tag `v0.3.1`) erfolgreich; der CI-Lauf
+[46742796899](https://github.com/schirkan/meeting-notes-tauri/actions/runs/46742796899)
+war auf `main` gruen (TypeScript, Rust, C#-Build, C#-Sidecar-Validierung).
+GitHub fuehrt [v0.3.1](https://github.com/schirkan/meeting-notes-tauri/releases/tag/v0.3.1)
+als veroeffentlicht. Das Portable-ZIP `MeetingNotes-v0.3.1-win-x64.zip` hat
+17.328.998 Bytes, SHA-256
+`5ab1d3e3f73e2bb7116a4b9833023d175b8c4b322eab53324910de00a9d2e521`; der Wert
+stimmt mit `SHA256SUMS.txt` und den drei Hashes im Archiv ueberein. Beide
+Binaries tragen `ProductVersion` 0.3.1. Das belegt Pipeline und Assets, nicht
+eine erneute lokale Hardware- oder Live-Azure-Abnahme.
+Workboard: `e2658074-6db3-4787-8c3c-f06accb97481`.
+
 ### Weitere Nachweise
 
 - 19.11.2026: Manueller Release-Download und Start auf fremdem Rechner vom Nutzer bestaetigt; siehe auch [T-500](./T-500-qualitaetssicherung-und-akzeptanztests.md).

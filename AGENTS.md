@@ -175,6 +175,7 @@ Offene Abnahmen und Messverfahren: [T-500](./specs/T-500-qualitaetssicherung-und
 - Review-Fixes, Paketupdates und Release v0.2.0: `bbef3512-a868-402f-9255-58534d7a1dc4`.
 
 - Batch-Dateitranskription und lokaler Recorder: `440e6921-7d49-4702-b849-2fb43e36d1f4`.
+- Release v0.3.1 mit Nachweis der veroeffentlichten Assets: `e2658074-6db3-4787-8c3c-f06accb97481`.
 - Unabhaengiger Batch-Dateidialog, zeitgestempelte WAVs und Vorbelegung nach Stop: `1e4f4251-fa49-4649-8fa0-2a8aaafef632`.
 
 - Board `meeting-notes-tauri`: Review-Fixes und lokaler Release-Kandidat v0.1.6
