@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Changed
-- The cost dialog no longer advertises free Azure usage and names the extra cost of the speaker recognition: +€0.270/h per audio hour, so the standard model costs €1.168/h live and €0.594/h for files with speaker recognition.
+- The cost dialog no longer advertises free Azure usage and names the paid add-ons of the live model: speaker recognition and automatic language detection each add €0.270/h per audio hour, so the live price with both is €1.438/h. For files both add-ons are included in the file price.
 - The cost dialog states that Azure MAI Transcribe separates speakers for files, not for the live model. The file panel keeps speaker recognition and automatic language detection enabled for MAI, because MAI-Transcribe-2 supports both in the file API.
 
 ### Fixed

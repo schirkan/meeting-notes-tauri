@@ -22,16 +22,20 @@ und freie Kontingente aendern den Preis. Der Dialog sagt das im Fusszeilentext
 und verlinkt die Quelle.
 
 **Nachschlag (01.12.2026):** Der "free"-Hinweis bei Azure Speech ist
-entfernt. Der Dialog nennt stattdessen die Extrakosten der Sprechererkennung
-(+€0.270/h je Audiostream) und die daraus folgenden Gesamtpreise (live
-€1.168/h, Dateien €0.594/h). Fuer MAI stimmt die Aussage zur
-Sprechererkennung jetzt: MAI-Transcribe-2 trennt Sprecher fuer Dateien
-(Fast Transcription), nicht im Live-Modell.
+entfernt. Der Dialog nennt stattdessen die bezahlten Add-ons des
+Live-Modells: Sprechererkennung und automatische Spracherkennung, jeweils
++€0.270/h je Audiostream und Merkmal ("per hour per feature" laut
+Preisliste), zusammen live €1.438/h. Fuer Dateien sind beide Add-ons im
+Dateipreis enthalten (Fussnote 2 der Preisliste: "Continuous Language
+Identification and Diarization add-on features included with batch speech
+to text"). Fuer MAI stimmt die Aussage zur Sprechererkennung jetzt:
+MAI-Transcribe-2 trennt Sprecher fuer Dateien (Fast Transcription), nicht
+im Live-Modell.
 
 ## Done When
 - [x] **Dialog "Cost per model"**: Ein kleiner Dialog listet die vier Modelle untereinander, jeweils mit Modellname, einer Preiszeile und einer Liste der Extras. Beleg: `src/renderer/src/components/CostDialog.tsx` mit `COST_ENTRIES`; Screenshot `temp/cost-dialog.png`.
 - [x] **Link auf der Startseite**: Der Dialog ist von der Startseite aus erreichbar, ohne Umweg ueber die Einstellungen. Beleg: `src/renderer/src/App.tsx`, Link "Cost per model" neben den Modelloptionen; Renderer-Test `tests/startup-ui.test.mjs` prueft den Klickpfad.
-- [x] **Echte Preise in Euro fuer Sweden Central**: Die Preise stammen aus der offiziellen Azure-Preisliste, nicht aus Schaetzungen. Beleg: `CostDialog.tsx`: Live €0.898/h (Real-time Transcription), Files €0.324/h (Fast Transcription), Speaker recognition +€0.270/h (Diarization), Azure MAI Transcribe €0.090/h (MAI Transcribe-2, Aktionspreis bis 31.12.2026), SAPI und Web Speech €0.00/h. Die Extras nennen zusaetzlich die Gesamtkosten mit Sprechererkennung (live €1.168/h, Dateien €0.594/h); ein "free"-Hinweis bei Azure Speech ist nicht mehr enthalten.
+- [x] **Echte Preise in Euro fuer Sweden Central**: Die Preise stammen aus der offiziellen Azure-Preisliste, nicht aus Schaetzungen. Beleg: `CostDialog.tsx`: Live €0.898/h (Real-time Transcription), Files €0.324/h (Fast Transcription), Speaker recognition +€0.270/h (Diarization), Azure MAI Transcribe €0.090/h (MAI Transcribe-2, Aktionspreis bis 31.12.2026), SAPI und Web Speech €0.00/h. Die Extras nennen zusaetzlich die beiden bezahlten Add-ons des Live-Modells (Sprechererkennung und automatische Spracherkennung, je +€0.270/h, zusammen live €1.438/h); ein "free"-Hinweis bei Azure Speech ist nicht mehr enthalten.
 - [x] **Quelle, Region und Stand sichtbar**: Der Fusszeilentext nennt Region und Datum. Beleg: `CostDialog.tsx`, Fusszeile "Azure list prices, Sweden Central, 30.11.2026. Your contract may differ."; Renderer-Test prueft die Preise und die Regionsangabe.
 - [x] **Kurze Texte**: Die Texte sind auf Preis, Extras und eine Fusszeile reduziert. Beleg: `CostDialog.tsx` - je Modell eine Preiszeile und drei kurze Extras.
 - [x] **Link zur offiziellen Preisliste**: Der Button "Open Azure pricing" oeffnet die feste Azure-Speech-Preisliste. Beleg: `src-tauri/src/commands.rs` mit `AZURE_SPEECH_PRICING_URL` und `open_azure_pricing`; die URL ist im Rust-Teil fest verdrahtet, damit der Renderer keine beliebigen Adressen oeffnen kann.
@@ -65,13 +69,16 @@ Sprechererkennung jetzt: MAI-Transcribe-2 trennt Sprecher fuer Dateien
 | MAI Transcribe-2 (Live und Dateien) | €0.090 / h (Aktionspreis bis 31.12.2026) |
 | MAI Transcribe-1.5 | €0.324 / h |
 | Batch Transcription | €0.162 / h |
-| Diarization / Language ID / Pronunciation Assessment | €0.270 / h je Add-on |
-| Azure Speech inklusive Sprechererkennung (live / Dateien) | €1.168 / h / €0.594 / h |
+| Diarization / Language ID / Pronunciation Assessment | €0.270 / h je Add-on (live) |
+| Azure Speech live mit beiden Add-ons | €1.438 / h |
 | Windows SAPI, Web Speech API | 0 € |
 
 ## Grenzen
 - Listenpreis, nicht Rechnung: Vertrag, Rabatt und Freikontingent koennen
   abweichen. Die Preisliste bleibt die Quelle.
+- Die Add-ons gelten fuer das Live-Modell. Bei Dateitranskription sind
+  Sprechererkennung und automatische Spracherkennung im Dateipreis enthalten
+  (Preislisten-Fussnote 2).
 - Die Preise gelten fuer **Sweden Central**. In einer anderen Region gelten
   andere Werte; der Link oeffnet die Preisliste mit der Regionsauswahl.
 - Der MAI-Preis von €0.090/h ist ein Aktionspreis bis 31.12.2026 und kann

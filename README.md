@@ -183,14 +183,17 @@ the Azure price list on 30.11.2026 and shown in Euro:
 | --- | --- |
 | Azure Speech (standard), live | €0.898 |
 | Azure Speech (standard), files | €0.324 |
-| Azure Speech (standard), speaker recognition | +€0.270 |
+| Azure Speech (standard), speaker recognition (live) | +€0.270 |
+| Azure Speech (standard), automatic language detection (live) | +€0.270 |
+| Azure Speech (standard), live with both add-ons | €1.438 |
 | Azure MAI Transcribe (Preview) | €0.090 (promotion price until 31.12.2026) |
 | Windows SAPI | 0 € |
 | Web Speech API | 0 € |
 
-With speaker recognition the standard model costs €1.168/h live and €0.594/h
-for files. Azure MAI Transcribe separates speakers for files, not for the live
-model.
+Speaker recognition and continuous language detection are paid add-ons of
+the live model, billed per feature and audio hour. For files both add-ons
+are included in the file price. Azure MAI Transcribe includes the language
+detection and separates speakers for files, not for the live model.
 
 List prices are not an invoice: your region, contract, discounts and free
 quota can differ. **Open Azure pricing** opens the official price list with

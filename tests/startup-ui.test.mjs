@@ -382,9 +382,10 @@ test('Cost per model shows every model with its extras and opens the Azure prici
     assert.match(dialogText, /Live €0\.898\/h/)
     assert.match(dialogText, /Live and files €0\.090\/h/)
     assert.match(dialogText, /€0\.00\/h/)
-    // The Azure Speech entry names the extra cost of the speaker recognition.
-    assert.match(dialogText, /Speaker recognition adds €0\.270\/h per audio hour/)
-    assert.match(dialogText, /live €1\.168\/h, files €0\.594\/h/)
+    // The Azure Speech entry names the paid add-ons: speaker recognition and language ID.
+    assert.match(dialogText, /Speaker recognition \+€0\.270\/h \(live only\)/)
+    assert.match(dialogText, /Auto language detection \+€0\.270\/h \(live only\)/)
+    assert.match(dialogText, /Live with both add-ons: €1\.438\/h · files include both/)
     // MAI Transcribe separates speakers for files, but not for the live model.
     assert.match(dialogText, /Speaker recognition works for files only/)
     assert.ok(!dialogText.includes('Free: app'), 'The Azure Speech entry still advertises free usage')

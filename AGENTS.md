@@ -26,7 +26,7 @@ Aenderungschronik, historischen Build-Messungen oder Migrationsanleitungen hier 
   fuer Live-Transkripte. Azure ist Standard; Windows SAPI
   und Web Speech API sind experimentell. Modellmatrix und offene Abnahmen: [T-523](./specs/T-523-native-windows-stt-provider.md).
 - Die neue Startseite trennt Live-/lokale Aufnahme von Dateitranskription. Lokale Aufnahme speichert eine oder zwei zeitlich ausgerichtete WAV-Spuren ohne Begleitdatei und befuellt nach erfolgreichem Stop den Dateibereich. Datei-Modelloptionen und Azure-Dateiendpunkt sind getrennt von Live: [T-525](./specs/T-525-batch-transkription-und-lokale-aufnahme.md).
-- Die Startseite verlinkt den Dialog **Cost per model**: vier Modelle untereinander mit Azure-Listenpreisen in Euro pro Audiostream fuer die Region Sweden Central (Stand 30.11.2026), kurzen Extras je Modell - inklusive der Extrakosten der Sprechererkennung (+€0.270/h) - und Button zur offiziellen Preisliste. Siehe [T-528](./specs/T-528-kostenuebersicht-pro-modell.md).
+- Die Startseite verlinkt den Dialog **Cost per model**: vier Modelle untereinander mit Azure-Listenpreisen in Euro pro Audiostream fuer die Region Sweden Central (Stand 30.11.2026), kurzen Extras je Modell - inklusive der bezahlten Add-ons Sprechererkennung und automatische Spracherkennung (je +€0.270/h, live) - und Button zur offiziellen Preisliste. Siehe [T-528](./specs/T-528-kostenuebersicht-pro-modell.md).
 - Web Speech startet die native Erkennung nach einem Fehler neu (bis zu drei Versuche); Berechtigungs- und Modellfehler beenden die Sitzung sofort. Siehe [T-529](./specs/T-529-web-speech-neustart-nach-fehler.md).
 - Die gesamte Oberflaeche, alle Meldungen und die oeffentliche Doku sind
   englisch; Specs, `SPEC.md` und diese Datei bleiben intern deutsch.

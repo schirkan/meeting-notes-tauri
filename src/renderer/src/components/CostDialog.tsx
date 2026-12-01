@@ -22,8 +22,9 @@ const COST_ENTRIES: CostEntry[] = [
     model: 'standard',
     price: 'Live €0.898/h · Files €0.324/h',
     extras: [
-      'Speaker recognition adds €0.270/h per audio hour',
-      'With speaker recognition: live €1.168/h, files €0.594/h',
+      'Speaker recognition +€0.270/h (live only)',
+      'Auto language detection +€0.270/h (live only)',
+      'Live with both add-ons: €1.438/h · files include both',
       'Microphone and speaker are billed separately'
     ]
   },
@@ -32,6 +33,7 @@ const COST_ENTRIES: CostEntry[] = [
     price: 'Live and files €0.090/h',
     extras: [
       'Promo price until 31.12.2026',
+      'Automatic language detection included',
       'Speaker recognition works for files only',
       'Files use the Fast Transcription API'
     ]
