@@ -10,13 +10,13 @@ also available on `main`.
 [🐛 Report an issue](https://github.com/schirkan/meeting-notes-tauri/issues) ·
 [📄 License](./LICENSE)
 
-This README describes **v0.3.0**: the redesigned home page, local WAV recording, file transcription, experimental Windows SAPI and Web Speech models, the **Cost per model** dialog with the Azure list prices, and a Web Speech recording that survives a recoverable failure. Use the app and sidecar from the same ZIP; older sidecars are not supported. For v0.2.0, see the [v0.2.0 README](https://github.com/schirkan/meeting-notes-tauri/blob/v0.2.0/README.md).
+This README describes **v0.3.1**: the redesigned home page, local WAV recording, file transcription, experimental Windows SAPI and Web Speech models, the **Cost per model** dialog with the Azure list prices, automatic meeting titles from the meeting window, a transcript toolbar with the meeting title, timer, Copy, Export, Clear and Speakers, a native save dialog for the manual Markdown export, and a Web Speech recording that survives a recoverable failure. Use the app and sidecar from the same ZIP; older sidecars are not supported. For v0.3.0, see the [v0.3.0 README](https://github.com/schirkan/meeting-notes-tauri/blob/v0.3.0/README.md).
 
 ## ✨ Features
 
 - **Live transcripts:** See finalized results as recognition completes, with optional interim text.
 - **Independent audio sources:** Choose a microphone, speaker playback (loopback), or both.
-- **Speaker mapping:** With models that support speaker recognition, enable it for all active sources and replace speaker labels with names.
+- **Speaker mapping:** With models that support speaker recognition, enable it for all active sources and replace speaker labels with names. Without speaker recognition and with only one active audio source, the transcript hides the speaker label and the **Speakers** button is disabled - every row would show the same source name.
 - **Pause and resume:** Supported live models can pause and continue within the same session.
 - **Markdown export:** Save or copy finalized transcripts with timestamps, speakers, and session metadata.
 - **Portable app:** Extract the complete folder and run it without an installer. The .NET runtime ships with the app.

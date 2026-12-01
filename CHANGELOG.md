@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.3.1 - 2026-12-01
 
 ### Added
 - Automatic meeting titles: the app reads the window title of the detected meeting (Teams, Zoom, ...) and uses it as the meeting name - in the interface, in the Markdown frontmatter and in the export file name. The title is an optional field, the protocol version stays 2.0.0, and a missing or generic window title keeps the previous fallback.
