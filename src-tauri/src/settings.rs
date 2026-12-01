@@ -542,19 +542,60 @@ pub async fn get_app_config_state() -> Result<AppConfigState, SettingsError> {
 
 /// Write a Markdown export of the transcript next to the app (or into the
 /// configured folder). Returns the absolute path of the written file.
-pub async fn write_transcript_markdown(markdown: &str) -> Result<PathBuf, SettingsError> {
+pub async fn write_transcript_markdown(
+    markdown: &str,
+    title: Option<&str>,
+) -> Result<PathBuf, SettingsError> {
     let user = load_user_settings().await?;
     let target_dir = transcript_output_directory(&user)?;
     tokio::fs::create_dir_all(&target_dir).await?;
     static EXPORT_WRITE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     let _guard = EXPORT_WRITE_LOCK.lock().await;
     let stamp = chrono::Local::now().format("%Y-%m-%d-%H-%M-%S");
-    let mut path = target_dir.join(format!("transcript-{stamp}.md"));
+    let stem = transcript_file_stem(title);
+    let mut path = target_dir.join(format!("{stem}-{stamp}.md"));
     if tokio::fs::try_exists(&path).await? {
-        path = target_dir.join(format!("transcript-{stamp}-{}.md", uuid::Uuid::new_v4()));
+        path = target_dir.join(format!("{stem}-{stamp}-{}.md", uuid::Uuid::new_v4()));
     }
     write_atomic(&path, markdown.as_bytes()).await?;
     Ok(path)
+}
+
+/// File name stem from the meeting title (T-530): Windows-safe characters,
+/// short enough for the path limit. Without a title the stem stays
+/// "transcript".
+pub(crate) fn transcript_file_stem(title: Option<&str>) -> String {
+    let cleaned: String = title
+        .unwrap_or_default()
+        .chars()
+        .map(|character| {
+            if character.is_control()
+                || matches!(
+                    character,
+                    '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|'
+                )
+            {
+                '-'
+            } else {
+                character
+            }
+        })
+        .collect();
+    let slug = cleaned
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join("-")
+        .trim_matches(|character: char| character == '-' || character == '.' || character == ' ')
+        .to_string();
+    let mut shortened: String = slug.chars().take(60).collect();
+    while shortened.ends_with('-') || shortened.ends_with('.') || shortened.ends_with(' ') {
+        shortened.pop();
+    }
+    if shortened.is_empty() {
+        "transcript".to_string()
+    } else {
+        shortened
+    }
 }
 
 pub(crate) fn transcript_output_directory(user: &UserSettings) -> Result<PathBuf, SettingsError> {
@@ -1008,6 +1049,16 @@ mod config_tests {
         assert!(partial.auto_start.enabled);
         assert!(partial.auto_start.auto_stop);
         assert!(without_auto_start.auto_start.processes.is_empty());
+    }
+
+    #[test]
+    fn transcript_file_stem_uses_the_title_and_stays_windows_safe() {
+        assert_eq!(transcript_file_stem(None), "transcript");
+        assert_eq!(transcript_file_stem(Some("   ")), "transcript");
+        assert_eq!(transcript_file_stem(Some("Sprint Retro")), "Sprint-Retro");
+        assert_eq!(transcript_file_stem(Some("Q3/Q4: review")), "Q3-Q4--review");
+        let long = "a".repeat(80);
+        assert_eq!(transcript_file_stem(Some(&long)).len(), 60);
     }
 
     #[test]

@@ -59,7 +59,8 @@ function quote(value: string): string {
 export function buildTranscriptMetadata(
   segments: TranscriptSegment[],
   now: Date = new Date(),
-  startedAt?: string
+  startedAt?: string,
+  title?: string
 ): TranscriptMetadata {
   const finals = segments.filter((segment) => segment.state === 'final')
   const first = finals[0]
@@ -76,7 +77,7 @@ export function buildTranscriptMetadata(
   const language = finals.find((segment) => segment.language)?.language ?? 'de-DE'
 
   return {
-    title: `Meeting Notes ${formatLocalDate(safeStart)}`,
+    title: title?.trim() || `Meeting Notes ${formatLocalDate(safeStart)}`,
     date: formatLocalDate(safeStart),
     start: formatLocalIsoWithOffset(safeStart, startedAt !== undefined),
     end: formatLocalIsoWithOffset(safeEnd, startedAt !== undefined),
@@ -124,9 +125,10 @@ export function buildTranscriptBody(segments: TranscriptSegment[]): string {
 export function buildTranscriptMarkdown(
   segments: TranscriptSegment[],
   now: Date = new Date(),
-  startedAt?: string
+  startedAt?: string,
+  title?: string
 ): string {
-  const metadata = buildTranscriptMetadata(segments, now, startedAt)
+  const metadata = buildTranscriptMetadata(segments, now, startedAt, title)
   const frontmatter = buildTranscriptFrontmatter(metadata)
   const body = buildTranscriptBody(segments)
   return body.length === 0 ? frontmatter : `${frontmatter}\n\n${body}`

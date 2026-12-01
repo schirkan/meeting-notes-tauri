@@ -118,6 +118,7 @@ if (args.Contains("--loopback-hardware"))
     return;
 }
 MeetingDetectionValidation.Run(Check);
+WindowTitleValidation.Run(Check);
 DiarizationValidation.Run(Check);
 TranscriptionValidation.Run(Check);
 ResamplingValidation.Run(Check);
@@ -270,6 +271,9 @@ try
                     "Meeting detection resolves the process name from the session PID");
                 Check(payload.GetProperty("signal").GetString() == "mic",
                     "Meeting detection reports the microphone signal");
+                Check(!payload.TryGetProperty("title", out var title) ||
+                    (title.ValueKind == JsonValueKind.String && title.GetString() is { Length: > 0 }),
+                    "The detection payload carries a title only when one was found");
                 var ended = events.SingleOrDefault(e => MeetingDetectionValidation.OwnMicrophoneEvent(e, "meeting_ended"));
                 Check(ended.ValueKind == JsonValueKind.Object, "Detection mode reports one debounced meeting_ended event");
                 var endPayload = ended.GetProperty("payload");

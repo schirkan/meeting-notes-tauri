@@ -37,8 +37,12 @@ import { buildTranscriptMarkdown } from '@shared/transcript-markdown'
 // `transcript-markdown` module, so the clipboard copy and the automatic
 // file export carry the identical frontmatter and body (T-506).
 
-async function copyTranscriptToClipboard(segments: TranscriptSegment[], startedAt?: string): Promise<void> {
-  const text = buildTranscriptMarkdown(segments, new Date(), startedAt)
+async function copyTranscriptToClipboard(
+  segments: TranscriptSegment[],
+  startedAt?: string,
+  title?: string
+): Promise<void> {
+  const text = buildTranscriptMarkdown(segments, new Date(), startedAt, title)
   if (!navigator.clipboard?.writeText) {
     throw new Error('The clipboard is not supported by the WebView.')
   }
@@ -81,7 +85,7 @@ const api: TranscriptApi = {
   saveSettings: (settings) => invoke<UserSettings>(TAURI_COMMANDS.saveUserSettings, { settings }),
   saveConfig: (config) => invoke<AppConfigState>(TAURI_COMMANDS.saveFixedConfig, { config }),
   reset: () => invoke<void>(TAURI_COMMANDS.resetTranscript),
-  saveTranscriptMarkdown: (markdown) => invoke<string>(TAURI_COMMANDS.saveTranscriptMarkdown, { markdown }),
+  saveTranscriptMarkdown: (markdown, title) => invoke<string>(TAURI_COMMANDS.saveTranscriptMarkdown, { markdown, title }),
   onQuitExport: (cb) => subscribe<string>(TAURI_EVENTS.quitExport, cb),
   completeQuitExport: (requestId, error) => invoke<void>(TAURI_COMMANDS.completeQuitExport, { requestId, error }),
   selectTranscriptDirectory: () => open({ directory: true, multiple: false, title: 'Choose save folder' }),

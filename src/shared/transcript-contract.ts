@@ -115,6 +115,8 @@ export interface MeetingDetected {
   processId: number
   /** "mic" or "speaker". */
   signal: string
+  /** Window title of the detected meeting (T-530). */
+  title?: string
 }
 
 export type TranscriptProvider = 'azure' | Exclude<RecognitionProvider, 'unsupported'>
@@ -139,12 +141,12 @@ export interface TranscriptApi {
   saveSettings: (settings: import('./config-contract').UserSettings) => Promise<import('./config-contract').UserSettings>
   saveConfig: (config: import('./config-contract').AzureConfig) => Promise<import('./config-contract').AppConfigState>
   reset: () => Promise<void>
-  saveTranscriptMarkdown: (markdown: string) => Promise<string>
+  saveTranscriptMarkdown: (markdown: string, title?: string) => Promise<string>
   onQuitExport: (cb: (requestId: string) => void) => () => void
   completeQuitExport: (requestId: string, error: string | null) => Promise<void>
   selectTranscriptDirectory: () => Promise<string | null>
   testAzureConnectivity: (payload?: unknown) => Promise<ConnectivityResultEvent>
-  copyTranscript: (segments: TranscriptSegment[], startedAt?: string) => Promise<void>
+  copyTranscript: (segments: TranscriptSegment[], startedAt?: string, title?: string) => Promise<void>
   onSegment: (cb: (segment: TranscriptSegment) => void) => () => void
   onError: (cb: (error: TranscriptError) => void) => () => void
   onStatus: (cb: (status: TranscriptStatus) => void) => () => void

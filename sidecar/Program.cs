@@ -55,12 +55,13 @@ static async Task<int> RunDetectionModeAsync(Dictionary<string, string?> argsMap
     {
         detector = new MeetingDetector(detection =>
         {
-            Logger.Event("meeting_detected", new
-            {
-                process_name = detection.ProcessName,
-                process_id = detection.ProcessId,
-                signal = detection.Signal
-            });
+            // T-530: The title bar of the meeting window carries the meeting name.
+            var title = WindowTitleResolver.ResolveForProcess(detection.ProcessId, detection.ProcessName);
+            Logger.Event("meeting_detected", new MeetingDetectedPayload(
+                detection.ProcessName,
+                detection.ProcessId,
+                detection.Signal,
+                title));
         }, ended =>
         {
             // Das Gegenstueck zum Start-Ereignis: die Audiositzung wurde

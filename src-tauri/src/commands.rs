@@ -302,9 +302,8 @@ async fn start_recording_with_origin(
             .map(|recording| recording.started_at.as_str()),
     );
     events::emit_status(app, &status);
-    if let Some(origin) = lifecycle.auto_origin.as_ref() {
-        events::emit_meeting_detected(app, origin);
-    }
+    // T-530: Das Erkennungsereignis wird schon bei der Erkennung
+    // gesendet - hier waere es ein zweites Mal.
     spawn_event_forwarder(app.clone(), handle.events_rx, handle.child, startup_lines);
 
     push_and_emit_debug(
@@ -1222,6 +1221,7 @@ pub async fn save_transcript_markdown(
     app: AppHandle,
     state: State<'_, AppState>,
     markdown: String,
+    title: Option<String>,
 ) -> Result<String, String> {
     push_and_emit_debug(
         &app,
@@ -1230,7 +1230,7 @@ pub async fn save_transcript_markdown(
         DebugLogEntryLevel::Info,
         "save_transcript_markdown called.",
     );
-    let path = settings::write_transcript_markdown(&markdown)
+    let path = settings::write_transcript_markdown(&markdown, title.as_deref())
         .await
         .map_err(|e| e.to_string())?;
     let path = path.to_string_lossy().into_owned();

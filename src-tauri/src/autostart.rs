@@ -33,6 +33,10 @@ pub struct MeetingDetectedPayload {
     pub process_id: u32,
     /// "mic" oder "speaker".
     pub signal: String,
+    /// Fenstertitel des erkannten Meetings (T-530). Optional: ein
+    /// Sidecar ohne Titelmeldung liefert `None`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
 }
 
 /// Ereignis des Erkennungsmodus: eine Meeting-Sitzung wurde beendet.
@@ -193,6 +197,12 @@ pub fn parse_meeting_detected(line: &str) -> Option<MeetingDetectedPayload> {
         process_name: payload.get("process_name")?.as_str()?.to_string(),
         process_id: payload.get("process_id")?.as_u64()? as u32,
         signal: payload.get("signal")?.as_str()?.to_string(),
+        title: payload
+            .get("title")
+            .and_then(|value| value.as_str())
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_string),
     })
 }
 
@@ -213,9 +223,15 @@ pub fn parse_meeting_ended(line: &str) -> Option<MeetingEndedPayload> {
 /// Meldet den Prozessnamen der Aufnahme-Anwendung, die der Erkennung
 /// zugrunde liegt. Wird fuer die Statusanzeige im Renderer gebraucht.
 pub fn describe_detection(payload: &MeetingDetectedPayload) -> String {
+    let title = payload
+        .title
+        .as_deref()
+        .filter(|title| !title.trim().is_empty())
+        .map(|title| format!(" - Titel {title}"))
+        .unwrap_or_default();
     format!(
-        "{} (PID {}) - Signal {}",
-        payload.process_name, payload.process_id, payload.signal
+        "{} (PID {}) - Signal {}{}",
+        payload.process_name, payload.process_id, payload.signal, title
     )
 }
 
@@ -225,10 +241,19 @@ mod detection_tests {
 
     #[test]
     fn parses_meeting_detected_events() {
-        let line = r#"{"type":"meeting_detected","payload":{"process_name":"teams","process_id":4242,"signal":"mic"}}"#;
+        let line = r#"{"type":"meeting_detected","payload":{"process_name":"teams","process_id":4242,"signal":"mic","title":"Sprint Retro"}}"#;
         let payload = parse_meeting_detected(line).expect("payload");
         assert_eq!(payload.process_name, "teams");
         assert_eq!(payload.process_id, 4242);
+        assert_eq!(payload.title.as_deref(), Some("Sprint Retro"));
+        // Ein Sidecar ohne Titel liefert kein Feld (T-530).
+        let without_title = r#"{"type":"meeting_detected","payload":{"process_name":"teams","process_id":4242,"signal":"mic"}}"#;
+        assert_eq!(
+            parse_meeting_detected(without_title)
+                .expect("payload")
+                .title,
+            None
+        );
         assert_eq!(payload.signal, "mic");
     }
 
@@ -266,6 +291,7 @@ mod detection_tests {
             process_name: "teams".into(),
             process_id: 100,
             signal: "mic".into(),
+            title: None,
         });
         assert!(lifecycle.matches_end(&ended));
         assert!(!lifecycle.matches_end(&MeetingEndedPayload {
@@ -293,6 +319,7 @@ mod detection_tests {
             process_name: "zoom".into(),
             process_id: 7,
             signal: "mic".into(),
+            title: None,
         };
         assert_eq!(describe_detection(&payload), "zoom (PID 7) - Signal mic");
     }

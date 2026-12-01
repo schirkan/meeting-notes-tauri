@@ -79,10 +79,10 @@ pub fn run() {
                 .unwrap_or_default();
             tray::apply_window_settings(&handle, &window_settings);
 
-            // T-513: Erkennungsmodus starten, wenn der Auto-Start aktiviert
-            // ist. Der Prozess beobachtet nur die Audiositzungen und startet
-            // die Aufnahme, sobald ein Meeting erkannt wird.
-            if let Err(error) = tauri::async_runtime::block_on(start_detector_if_enabled(&handle)) {
+            // T-513/T-530: Erkennungsmodus starten. Der Prozess beobachtet nur
+            // die Audiositzungen und liefert den Fenstertitel des Meetings;
+            // die Aufnahme startet er nur, wenn der Auto-Start aktiviert ist.
+            if let Err(error) = tauri::async_runtime::block_on(start_detector(&handle)) {
                 let entry = state.push_debug(
                     state::DebugLogEntrySource::Main,
                     state::DebugLogEntryLevel::Warn,
@@ -149,14 +149,16 @@ type SidecarCache = Arc<Mutex<Option<SidecarHandle>>>;
 /// Erkennung herein, wird die Aufnahme gestartet - aber nur, wenn:
 /// der Auto-Start aktiviert ist, die Azure-Konfiguration vollstaendig ist und
 /// noch keine Aufnahme laeuft.
-async fn start_detector_if_enabled(app: &tauri::AppHandle) -> Result<(), String> {
+///
+/// Der Prozess laeuft auch ohne Auto-Start: er beobachtet nur und liefert
+/// den Fenstertitel des Meetings (T-530). Ohne Auto-Start startet er
+/// keine Aufnahme.
+async fn start_detector(app: &tauri::AppHandle) -> Result<(), String> {
     let user = match settings::load_user_settings().await {
         Ok(user) => user,
         Err(error) => return Err(error.to_string()),
     };
-    if !user.auto_start.enabled {
-        return Ok(());
-    }
+    let auto_start = user.auto_start.enabled;
 
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     let end_tx = tx.clone();
@@ -165,6 +167,12 @@ async fn start_detector_if_enabled(app: &tauri::AppHandle) -> Result<(), String>
         app,
         &user.auto_start.processes,
         move |payload| {
+            // T-530: Das Ereignis geht immer an den Renderer - der Titel
+            // hilft auch dann, wenn kein Auto-Start konfiguriert ist.
+            events::emit_meeting_detected(&detected_handle, &payload);
+            if !auto_start {
+                return;
+            }
             let gate = detected_handle.state::<commands::CaptureStartGate>();
             if !enqueue_meeting_start(&gate, &tx, payload) {
                 log_skipped_meeting_start(&detected_handle);
@@ -302,6 +310,7 @@ mod detection_tests {
             process_name: "teams".into(),
             process_id: 123,
             signal: "mic".into(),
+            title: None,
         };
 
         let probe = gate.lock().await;
