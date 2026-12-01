@@ -2517,6 +2517,22 @@ test('the manual export opens a save dialog and a cancel writes nothing', async 
   } finally { await page.close() }
 })
 
+test('the transcript toolbar stays visible while the transcript list scrolls', async () => {
+  const page = await openApp({ configState: { exists: true, path: 'test-config', config: validConfig } })
+  try {
+    await emitSegments(page, 60)
+    const list = page.locator('.transcript-list')
+    await list.waitFor()
+    assert.equal(await list.evaluate((element) => element.scrollHeight > element.clientHeight), true, 'the transcript list scrolls')
+    const before = await page.locator('.console-toolbar').boundingBox()
+    await list.evaluate((element) => { element.scrollTop = element.scrollHeight })
+    await page.waitForTimeout(150)
+    const after = await page.locator('.console-toolbar').boundingBox()
+    assert.deepEqual(after, before, 'the toolbar stays in place')
+    assert.equal(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), true, 'the page itself does not scroll')
+  } finally { await page.close() }
+})
+
 test('the start page keeps the transcript actions in the header and has no second toolbar', async () => {
   const page = await openApp({ configState: { exists: true, path: 'test-config', config: validConfig } })
   try {

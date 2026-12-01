@@ -316,7 +316,7 @@ input[type="checkbox"] { width: 14px; height: 14px; min-height: 14px; padding: 0
 }
 @media (max-width: 500px) {
   .console-header { padding: 0 10px; gap: 2px; }
-  .console-toolbar { padding: 6px 10px; gap: 8px; }
+  .console-toolbar { padding: 0 10px; gap: 8px; }
   .meeting-title-field input { min-width: 120px; }
   .headset-hint { white-space: normal; overflow: visible; text-overflow: clip; }
   .home-navigation button { padding-inline: 5px; }
