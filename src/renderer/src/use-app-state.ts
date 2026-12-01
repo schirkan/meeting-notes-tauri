@@ -1151,6 +1151,21 @@ export function useAppState(aboutOpen: boolean) {
     }
   }
 
+  // T-531: Der manuelle Export zeigt einen Speichern-Dialog, der Nutzer
+  // waehlt die Datei. Der automatische Export schreibt weiter in den
+  // eingestellten Ordner.
+  const exportTranscriptWithDialog = async (segmentsToExport: TranscriptSegment[], startedAt?: string) => {
+    if (!segmentsToExport.some((segment) => segment.state === 'final')) return
+    try {
+      const markdown = buildTranscriptMarkdown(segmentsToExport, new Date(), startedAt, meetingTitleRef.current)
+      const path = await window.transcriptApi.saveTranscriptMarkdownAs(markdown, meetingTitleRef.current)
+      if (!path) return
+      showInfo(`Transcript saved: ${path}`)
+    } catch (error) {
+      showError(errorDetail(error, 'The transcript could not be saved.'))
+    }
+  }
+
   const canUseBatchAudio = () => !isLoadingInitialData && !status.running && !startPendingRef.current && !batchPendingRef.current && !isSavingSettings
 
   const onPickBatchAudio = async (source: BatchAudioSource) => {
@@ -1372,7 +1387,7 @@ export function useAppState(aboutOpen: boolean) {
     knownSpeakers,
     lastError,
     onCopyTranscript,
-    onExportTranscript: () => saveTranscriptWithToast(labeledSegments, false, batchTranscriptStart),
+    onExportTranscript: () => exportTranscriptWithDialog(labeledSegments, batchTranscriptStart),
     autoScrollEnabled,
     onFollowTranscript: () => {
       autoScrollEnabledRef.current = true

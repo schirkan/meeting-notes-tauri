@@ -115,6 +115,7 @@ pub fn run() {
             commands::get_app_config,
             commands::save_fixed_config,
             commands::save_transcript_markdown,
+            commands::save_transcript_markdown_as,
             tray::complete_quit_export,
             commands::test_azure_connectivity,
         ])

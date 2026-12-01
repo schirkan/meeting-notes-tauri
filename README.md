@@ -35,9 +35,12 @@ name. It is optional: a missing or generic window title keeps the previous
 fallback, and the protocol version stays 2.0.0. Only the title line of the
 window is read - no calendar, no cloud, no extra permission.
 
-The transcript page has a second toolbar below the header: **Copy**, **Clear**
-and **Speakers**, the recording timer and an editable **Meeting title** field.
-The header keeps recording, settings and the overflow menu. On the start page
+The transcript page has a second toolbar below the header: the editable
+**Meeting title** on the left, the recording timer in the middle and the
+actions **Copy**, **Export**, **Clear** and **Speakers** on the right. The
+manual export opens a native save dialog, so the file and its name can be
+chosen; the automatic export still writes into the configured folder. The
+header keeps recording, settings and the overflow menu. On the start page
 the actions stay in the header and there is no second toolbar. If the
 microphone and the speaker loopback are both selected in live mode, the
 **Speaker Loopback** label carries the hint **(Only for headset setup. May cost

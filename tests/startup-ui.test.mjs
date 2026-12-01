@@ -186,6 +186,18 @@ async function openApp(options) {
         }
         return 'D:/Notes/transcript-2026-11-11-22-05-00.md'
       },
+      saveTranscriptMarkdownAs: async (markdown, title) => {
+        window.lastSavedMarkdown = markdown
+        window.lastSavedMarkdownTitle = title
+        window.transcriptWrites = (window.transcriptWrites ?? 0) + 1
+        if (input.deferTranscriptWrite) {
+          await new Promise((resolve, reject) => {
+            window.completeTranscriptWrite = (error) => error ? reject(error) : resolve()
+          })
+        }
+        if (input.cancelSaveDialog) return null
+        return 'D:/Notes/transcript-2026-11-11-22-05-00.md'
+      },
       onQuitExport: (callback) => { window.emitQuitExport = callback; return () => { delete window.emitQuitExport } },
       completeQuitExport: async (requestId, error) => {
         window.quitExportReplies ??= []
@@ -2472,6 +2484,11 @@ test('the transcript page adds a second toolbar with copy, clear, speakers, the 
     assert.equal(await toolbar.getByRole('button', { name: /Speaker mapping/ }).count(), 1)
     assert.equal(await toolbar.getByRole('button', { name: 'Export Markdown' }).count(), 1)
     assert.equal(await page.locator('.console-header').getByRole('button', { name: 'Copy transcript' }).count(), 0)
+    // Der Export steht direkt rechts von Copy.
+    const actionLabels = await toolbar.locator('.utility-actions > button').evaluateAll(
+      (elements) => elements.map((element) => element.getAttribute('aria-label'))
+    )
+    assert.deepEqual(actionLabels.slice(0, 2), ['Copy transcript', 'Export Markdown'])
     // Reihenfolge: Titel links, Zeit in der Mitte, Buttons rechts.
     const [titleBox, timerBox, actionsBox] = await Promise.all([
       toolbar.locator('.meeting-title-field').boundingBox(),
@@ -2486,6 +2503,17 @@ test('the transcript page adds a second toolbar with copy, clear, speakers, the 
     assert.equal(await title.inputValue(), '')
     await title.fill('Sprint Review')
     assert.equal(await title.inputValue(), 'Sprint Review')
+  } finally { await page.close() }
+})
+
+test('the manual export opens a save dialog and a cancel writes nothing', async () => {
+  const page = await openApp({ configState: { exists: true, path: 'test-config', config: validConfig }, cancelSaveDialog: true })
+  try {
+    await emitSegments(page)
+    await page.locator('.console-toolbar').getByRole('button', { name: 'Export Markdown' }).click()
+    await page.waitForFunction(() => window.transcriptWrites === 1)
+    assert.equal(await page.locator('.toast-error').count(), 0)
+    assert.equal(await page.getByText(/Transcript saved:/).count(), 0)
   } finally { await page.close() }
 })
 

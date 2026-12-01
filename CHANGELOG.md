@@ -4,7 +4,7 @@
 
 ### Added
 - Automatic meeting titles: the app reads the window title of the detected meeting (Teams, Zoom, ...) and uses it as the meeting name - in the interface, in the Markdown frontmatter and in the export file name. The title is an optional field, the protocol version stays 2.0.0, and a missing or generic window title keeps the previous fallback.
-- A second toolbar below the header on the transcript page: the meeting title on the left, the recording timer in the middle, and Copy, Clear, Speakers and Export Markdown on the right. On the start page the actions stay in the header.
+- A second toolbar below the header on the transcript page: the meeting title on the left, the recording timer in the middle, and Copy, Export, Clear and Speakers on the right. The manual export opens a native save dialog, so the user picks the file; the automatic export still writes into the configured folder. On the start page the actions stay in the header.
 - The start page shows the hint "(Only for headset setup. May cost extra!)" behind the **Speaker Loopback** label when the microphone and the speaker loopback are both selected in live mode.
 
 ### Changed

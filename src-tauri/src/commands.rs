@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
+use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_shell::{process::CommandChild, ShellExt};
 use tokio::sync::{Mutex, Semaphore, SemaphorePermit};
 
@@ -1216,6 +1217,34 @@ pub async fn save_fixed_config(
 /// Write the transcript as a Markdown file with frontmatter (T-506).
 /// The target directory comes from the user settings; without a
 /// configured path the file lands next to the application EXE.
+/// Write the transcript to the file the user picks in a native save dialog.
+/// Returns the written path, or None when the dialog was cancelled.
+#[tauri::command]
+pub async fn save_transcript_markdown_as(
+    app: AppHandle,
+    markdown: String,
+    title: Option<String>,
+) -> Result<Option<String>, String> {
+    let suggested = settings::transcript_file_name(title.as_deref());
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    app.dialog()
+        .file()
+        .set_title("Save transcript")
+        .set_file_name(&suggested)
+        .add_filter("Markdown", &["md"])
+        .save_file(move |selected| {
+            let _ = sender.send(selected);
+        });
+    let Some(selected) = receiver.await.map_err(|error| error.to_string())? else {
+        return Ok(None);
+    };
+    let path = selected.into_path().map_err(|error| error.to_string())?;
+    settings::write_transcript_markdown_to(&path, &markdown)
+        .await
+        .map_err(|error| error.to_string())?;
+    Ok(Some(path.to_string_lossy().into_owned()))
+}
+
 #[tauri::command]
 pub async fn save_transcript_markdown(
     app: AppHandle,

@@ -142,6 +142,8 @@ export interface TranscriptApi {
   saveConfig: (config: import('./config-contract').AzureConfig) => Promise<import('./config-contract').AppConfigState>
   reset: () => Promise<void>
   saveTranscriptMarkdown: (markdown: string, title?: string) => Promise<string>
+  /** Opens a native save dialog and writes the export; null when cancelled. */
+  saveTranscriptMarkdownAs: (markdown: string, title?: string) => Promise<string | null>
   onQuitExport: (cb: (requestId: string) => void) => () => void
   completeQuitExport: (requestId: string, error: string | null) => Promise<void>
   selectTranscriptDirectory: () => Promise<string | null>

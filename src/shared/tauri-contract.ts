@@ -27,6 +27,7 @@ export const TAURI_COMMANDS = {
   saveFixedConfig: 'save_fixed_config',
   testAzureConnectivity: 'test_azure_connectivity',
   saveTranscriptMarkdown: 'save_transcript_markdown',
+  saveTranscriptMarkdownAs: 'save_transcript_markdown_as',
   completeQuitExport: 'complete_quit_export'
 } as const
 

@@ -561,6 +561,28 @@ pub async fn write_transcript_markdown(
     Ok(path)
 }
 
+/// Suggested file name for the export: the sanitized meeting title with a
+/// timestamp (T-530).
+pub(crate) fn transcript_file_name(title: Option<&str>) -> String {
+    let stamp = chrono::Local::now().format("%Y-%m-%d-%H-%M-%S");
+    format!("{}-{stamp}.md", transcript_file_stem(title))
+}
+
+/// Write the Markdown export to an explicit path - the file the user
+/// picked in the save dialog.
+pub async fn write_transcript_markdown_to(
+    path: &Path,
+    markdown: &str,
+) -> Result<(), SettingsError> {
+    if let Some(parent) = path.parent() {
+        if !parent.as_os_str().is_empty() {
+            tokio::fs::create_dir_all(parent).await?;
+        }
+    }
+    write_atomic(&path.to_path_buf(), markdown.as_bytes()).await?;
+    Ok(())
+}
+
 /// File name stem from the meeting title (T-530): Windows-safe characters,
 /// short enough for the path limit. Without a title the stem stays
 /// "transcript".

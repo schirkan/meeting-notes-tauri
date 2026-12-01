@@ -86,6 +86,7 @@ const api: TranscriptApi = {
   saveConfig: (config) => invoke<AppConfigState>(TAURI_COMMANDS.saveFixedConfig, { config }),
   reset: () => invoke<void>(TAURI_COMMANDS.resetTranscript),
   saveTranscriptMarkdown: (markdown, title) => invoke<string>(TAURI_COMMANDS.saveTranscriptMarkdown, { markdown, title }),
+  saveTranscriptMarkdownAs: (markdown, title) => invoke<string | null>(TAURI_COMMANDS.saveTranscriptMarkdownAs, { markdown, title }),
   onQuitExport: (cb) => subscribe<string>(TAURI_EVENTS.quitExport, cb),
   completeQuitExport: (requestId, error) => invoke<void>(TAURI_COMMANDS.completeQuitExport, { requestId, error }),
   selectTranscriptDirectory: () => open({ directory: true, multiple: false, title: 'Choose save folder' }),

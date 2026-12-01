@@ -142,9 +142,9 @@ export function HeroStatusCard(props: HeroStatusCardProps) {
         <div className="toolbar-timer">{timer}</div>
         <div className="toolbar-actions utility-actions">
           {copyButton}
+          {exportButton}
           {clearButton}
           {speakersButton}
-          {exportButton}
         </div>
       </div>}
     </>
