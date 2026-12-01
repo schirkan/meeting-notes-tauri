@@ -95,5 +95,10 @@ bleiben lokal in der App und im Export.
   Auto-Start abwarten, Export oeffnen und Titel in Frontmatter und
   Dateiname pruefen
 
+Nachschlag vom 01.12.2026: `npm run typecheck`, `npm run lint` (Biome), `cargo fmt --check`, `cargo clippy -- -D warnings`, `dotnet format --verify-no-changes` und `npm run check:specs` sind gruen; `npm run test:unit` mit 146 Tests, `cargo test` mit 66 Rust-Tests, `npm run test:sidecar` mit 786 Assertions gegen die Quellen und 799 gegen das publizierte Binary. GitHub-Actions-Lauf `46657458770` (01.12.2026, `1fad52d`) ist gruen: TypeScript, Rust, C#-Build und C#-Sidecar-Validierung.
+
+Offen bleibt die manuelle Abnahme: ein echtes Teams-Meeting mit Titel im
+Fenster, Auto-Start und Export. Das braucht ein Windows-Fenster mit Teams.
+
 **Workboard:** Bei der Umsetzung wird eine Karte auf dem Board
 `meeting-notes-tauri` angelegt.
