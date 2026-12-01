@@ -95,10 +95,17 @@ function AudioSources(props: AudioSourcesProps) {
  * Audio section of the settings dialog: both capture sources in one place.
  */
 export function AudioPanel(props: AudioSourcesProps) {
+  const { batch, settings, selectDevices, speakerLoopback } = props
+  // Zwei Quellen bedeuten zwei Audio-Streams - das kostet mehr Azure-Stunden
+  // und ist nur mit einem Headset sinnvoll.
+  const bothSources = (!selectDevices || settings.transcription.mic)
+    && speakerLoopback
+    && settings.transcription.speaker
   return (
     <section className="panel settings">
       <div className="panel-header">
         <h2>Audio devices</h2>
+        {!batch && bothSources && <span className="meta headset-hint">Only for headset setup. May cost extra!</span>}
       </div>
 
       <div className="settings-block audio-settings-grid">

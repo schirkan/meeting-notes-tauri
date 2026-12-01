@@ -26,6 +26,23 @@ This README describes **v0.3.0**: the redesigned home page, local WAV recording,
 - **Cost per model:** The start page links **Cost per model**, a small dialog with the Azure list prices per audio hour for every model, region Sweden Central, as of 30.11.2026, plus the extras of each model and a link to the official price list.
 - **Automatic start and stop:** The **Transcription** settings can start the selected workflow when an allowed meeting app's Windows audio sessions become active and stop it after 3 seconds of inactivity. Both options default to on. Auto-stop only applies to the session auto-started for that meeting. Web Speech is manual only. This is an audio-session heuristic, not a definitive meeting signal.
 
+### Meeting title and transcript toolbar
+
+When a meeting is detected, the app reads the window title of the meeting
+window (Teams, Zoom, ...) and uses it as the meeting name. The title appears
+in the transcript toolbar, in the Markdown frontmatter and in the export file
+name. It is optional: a missing or generic window title keeps the previous
+fallback, and the protocol version stays 2.0.0. Only the title line of the
+window is read - no calendar, no cloud, no extra permission.
+
+The transcript page has a second toolbar below the header: **Copy**, **Clear**
+and **Speakers**, the recording timer and an editable **Meeting title** field.
+The header keeps recording, settings and the overflow menu. On the start page
+the actions stay in the header and there is no second toolbar. If the
+microphone and the speaker loopback are both selected in live mode, the start
+page shows the hint **Only for headset setup. May cost extra!** - two audio
+streams mean two Azure audio streams.
+
 ### Record now, transcribe later
 
 **Stop automatically after silence** is off by default. When enabled, it warns after five minutes of silence by default, then stops after a 60-second warning unless audio resumes or you choose **Keep recording**. The countdown waits while a modal dialog blocks access to the warning. Set the delay under **Settings → Transcription**. This applies to local recording and native live models, not Web Speech API.
@@ -299,8 +316,8 @@ git tag v0.1.3
 git push origin v0.1.3
 ```
 
-The CI runs the C# sidecar validation as well: 746 assertions against the
-sources and 759 against the published, trimmed single-file binary. Only the
+The CI runs the C# sidecar validation as well: 786 assertions against the
+sources and 799 against the published, trimmed single-file binary. Only the
 microphone-session probes need real audio hardware; they are skipped when the
 machine has no capture device, so the run stays meaningful on a build runner.
 Details in [T-527](./specs/T-527-sidecar-testabdeckung-und-ci.md) and

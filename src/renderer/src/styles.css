@@ -10,6 +10,8 @@
   --accent: #a596f8;
   --hover: #282d38;
   --green: #6bcbac;
+  /* Hoehe der zweiten Toolbar auf der Transkriptseite (T-530). */
+  --console-toolbar-height: 42px;
   color: var(--text);
   background: var(--bg);
 }
@@ -62,6 +64,34 @@ p { line-height: 1.7; }
 .live-badge.paused { background: #3a3020; border-color: #5b4c2e; color: #e2bd6a; }
 .live-badge.stopped { background: var(--hover); border-color: var(--line); color: var(--muted); }
 .status-center { display: flex; justify-content: center; min-width: 0; }
+.console-toolbar {
+  flex-shrink: 0;
+  height: var(--console-toolbar-height);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.console-toolbar .toolbar-timer { flex: 1 1 auto; display: flex; justify-content: center; }
+.meeting-title-field { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.headset-hint {
+  font-size: 10px;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.meeting-title-field .field-caption { white-space: nowrap; }
+.meeting-title-field input {
+  min-width: 180px;
+  max-width: 340px;
+  height: 28px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+}
 .toolbar-actions { gap: 4px; }
 .console-header button { font-size: 11px; }
 .recording-actions > button { width: 84px; min-width: 84px; }
@@ -191,8 +221,8 @@ summary::-webkit-details-marker { display: none; }
 .debug-summary button:disabled { opacity: .5; }
 .debug-summary button:hover { background: var(--hover); }
 .console-debug.has-errors .count-pill { color: #ffc0c6; background: #512d37; }
-/* Header (52px) and visible log footer (39px) leave the remaining workspace. */
-.debug-content { position: absolute; bottom: 100%; left: 0; right: 0; max-height: calc((100dvh - 91px) / 2); overflow: auto; padding: 8px 22px 16px; background: #181b21; border-top: 1px solid var(--line); box-shadow: 0 -12px 30px #00000030; user-select: text; font: 11px Consolas, monospace; }
+/* Header (52px), transcript toolbar (42px) and visible log footer (39px) leave the remaining workspace. */
+.debug-content { position: absolute; bottom: 100%; left: 0; right: 0; max-height: calc((100dvh - 91px - var(--console-toolbar-height)) / 2); overflow: auto; padding: 8px 22px 16px; background: #181b21; border-top: 1px solid var(--line); box-shadow: 0 -12px 30px #00000030; user-select: text; font: 11px Consolas, monospace; }
 .debug-log-table { width: 100%; border-collapse: collapse; }
 .debug-log-table th, .debug-log-table td { text-align: left; vertical-align: top; padding: 8px 6px; border-bottom: 1px solid var(--line); }
 .debug-log-table th { color: var(--muted); }
@@ -285,6 +315,9 @@ input[type="checkbox"] { width: 14px; height: 14px; min-height: 14px; padding: 0
 }
 @media (max-width: 500px) {
   .console-header { padding: 0 10px; gap: 2px; }
+  .console-toolbar { padding: 6px 10px; gap: 8px; }
+  .meeting-title-field input { min-width: 120px; }
+  .headset-hint { white-space: normal; overflow: visible; text-overflow: clip; }
   .home-navigation button { padding-inline: 5px; }
   .live-badge time { font-size: 11px; }
   .toolbar-actions > button { width: 28px; min-width: 28px; min-height: 28px; padding: 5px; }

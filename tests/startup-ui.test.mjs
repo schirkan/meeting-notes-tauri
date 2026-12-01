@@ -204,9 +204,10 @@ async function openApp(options) {
         }
         return input.connectivityResult
       },
-      copyTranscript: async (segments, startedAt) => {
+      copyTranscript: async (segments, startedAt, title) => {
         window.lastCopiedSegments = segments
         window.lastCopiedStart = startedAt
+        window.lastCopiedTitle = title
       },
       onSegment: (callback) => {
         window.emitSegment = callback
@@ -2030,7 +2031,7 @@ test('Console header stays compact, centered and stable across states and breakp
       assert.equal((await page.locator('.console-header').boundingBox()).height, 52)
       assert.equal((await page.locator('.container').boundingBox()).height, 700)
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight), true)
-      const [buttons, center, utilities] = await Promise.all(['.header-navigation', '.status-center', '.utility-actions'].map((selector) => page.locator(selector).boundingBox()))
+      const [buttons, center, utilities] = await Promise.all(['.header-navigation', '.status-center', '.console-header .utility-actions'].map((selector) => page.locator(selector).boundingBox()))
       assert.ok(buttons.x + buttons.width <= center.x && center.x + center.width <= utilities.x, `No header overlap at ${width}px`)
       assert.equal(await page.locator('.live-badge').count(), 0)
       assert.equal(await page.getByRole('button', { name: 'Open settings dialog' }).innerText(), '')
@@ -2457,4 +2458,72 @@ test('a crashed sidecar surfaces a persistent error toast and allows a new recor
   } finally {
     await page.close()
   }
+})
+
+test('the transcript page adds a second toolbar with copy, clear, speakers, the timer and the meeting title', async () => {
+  const page = await openApp({ configState: { exists: true, path: 'test-config', config: validConfig }, running: true, startedAt: new Date(Date.now() - 90000).toISOString() })
+  try {
+    const toolbar = page.locator('.console-toolbar')
+    await toolbar.waitFor()
+    assert.equal(await page.locator('.console-toolbar').count(), 1)
+    // Der Timer steht in der zweiten Zeile, nicht mehr im Kopf.
+    assert.equal(await toolbar.locator('.live-badge').count(), 1)
+    assert.equal(await page.locator('.console-header .live-badge').count(), 0)
+    // Copy, Clear und Speakers liegen in der zweiten Zeile.
+    assert.equal(await toolbar.getByRole('button', { name: 'Copy transcript' }).count(), 1)
+    assert.equal(await toolbar.getByRole('button', { name: 'Clear transcript' }).count(), 1)
+    assert.equal(await toolbar.getByRole('button', { name: /Speaker mapping/ }).count(), 1)
+    assert.equal(await page.locator('.console-header').getByRole('button', { name: 'Copy transcript' }).count(), 0)
+    // Der Titel ist editierbar.
+    const title = toolbar.getByLabel('Meeting title')
+    await title.waitFor()
+    assert.equal(await title.inputValue(), '')
+    await title.fill('Sprint Review')
+    assert.equal(await title.inputValue(), 'Sprint Review')
+  } finally { await page.close() }
+})
+
+test('the start page keeps the transcript actions in the header and has no second toolbar', async () => {
+  const page = await openApp({ configState: { exists: true, path: 'test-config', config: validConfig } })
+  try {
+    await page.locator('.home-workflow').first().waitFor()
+    assert.equal(await page.locator('.console-toolbar').count(), 0)
+    assert.equal(await page.locator('.console-header').getByRole('button', { name: 'Copy transcript' }).count(), 1)
+    assert.equal(await page.locator('.console-header').getByRole('button', { name: 'Clear transcript' }).count(), 1)
+    assert.equal(await page.locator('.console-header').getByRole('button', { name: /Speaker mapping/ }).count(), 1)
+  } finally { await page.close() }
+})
+
+test('a detected meeting fills the meeting title and the copy uses it', async () => {
+  const page = await openApp({ configState: { exists: true, path: 'test-config', config: validConfig }, running: true })
+  try {
+    await emitSegments(page)
+    await page.evaluate(() => window.emitMeetingDetected({ processName: 'teams', processId: 1, signal: 'mic', title: 'Sprint Review' }))
+    const title = page.locator('.console-toolbar').getByLabel('Meeting title')
+    await title.waitFor()
+    assert.equal(await title.inputValue(), 'Sprint Review')
+    await page.locator('.console-toolbar').getByRole('button', { name: 'Copy transcript' }).click()
+    await page.waitForFunction(() => window.lastCopiedTitle !== undefined)
+    assert.equal(await page.evaluate(() => window.lastCopiedTitle), 'Sprint Review')
+  } finally { await page.close() }
+})
+
+test('the start page warns about two audio sources in live mode only', async () => {
+  const both = await openApp({ configState: { exists: true, path: 'test-config', config: validConfig }, transcription: { mic: true, speaker: true } })
+  try {
+    await both.locator('.headset-hint').waitFor()
+    assert.equal(await both.locator('.headset-hint').innerText(), 'Only for headset setup. May cost extra!')
+  } finally { await both.close() }
+
+  const single = await openApp({ configState: { exists: true, path: 'test-config', config: validConfig }, transcription: { mic: true, speaker: false } })
+  try {
+    await single.locator('.home-workflow').first().waitFor()
+    assert.equal(await single.locator('.headset-hint').count(), 0)
+  } finally { await single.close() }
+
+  const batch = await openApp({ configState: { exists: true, path: 'test-config', config: validConfig }, transcription: { mic: true, speaker: true, mode: 'batch' } })
+  try {
+    await batch.locator('.home-workflow').first().waitFor()
+    assert.equal(await batch.locator('.headset-hint').count(), 0)
+  } finally { await batch.close() }
 })

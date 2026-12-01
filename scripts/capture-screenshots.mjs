@@ -168,6 +168,17 @@ async function openApp(browser, baseUrl, options = {}) {
   return page
 }
 
+// Simuliert die automatische Meeting-Erkennung mit Fenstertitel (T-530).
+async function emitDetectedMeeting(page) {
+  await page.evaluate(() => window.emitMeetingDetected({
+    processName: 'Teams',
+    processId: 4242,
+    signal: 'mic',
+    title: 'Sprint Review - Q4 Roadmap'
+  }))
+  await page.waitForTimeout(200)
+}
+
 async function emitDummyTranscript(page) {
   for (const segment of dummySegments()) {
     await page.evaluate((value) => window.emitSegment(value), segment)
@@ -210,14 +221,15 @@ async function main() {
 
   try {
     let page = await openApp(browser, baseUrl)
-    await page.waitForSelector('.idle-audio-panel')
+    await page.waitForSelector('.home-workflow')
     await capture(page, '01-start-screen.png', 'Start screen with the audio settings')
     await page.close()
 
     page = await openApp(browser, baseUrl, { running: true, startedAt: new Date(Date.now() - 83000).toISOString() })
     await emitDummyTranscript(page)
+    await emitDetectedMeeting(page)
     await page.waitForTimeout(400)
-    await capture(page, '02-recording-transcript.png', 'Running recording with transcript and speakers')
+    await capture(page, '02-recording-transcript.png', 'Running recording with transcript, speakers and the transcript toolbar')
     await page.close()
 
     page = await openApp(browser, baseUrl)

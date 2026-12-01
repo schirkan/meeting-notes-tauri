@@ -71,7 +71,7 @@ Aenderungschronik, historischen Build-Messungen oder Migrationsanleitungen hier 
   kein eigener WSS-Workaround erforderlich. Siehe [T-304](./specs/T-304-connectivity-diagnose-in-rust.md)
   und [T-306](./specs/T-306-proxy-aware-azure-transport.md).
 - Die Sidecar-Logik hat einen eigenen C#-Validierungslauf: 746 Assertions gegen
-  die Quellen und 759 gegen das publizierte, getrimmte Single-File-Binary. Er
+  die Quellen und 799 gegen das publizierte, getrimmte Single-File-Binary. Er
   laeuft in der CI und vor jeder Veroeffentlichung; nur die Mikrofon-Sitzungsproben
   brauchen echte Hardware und werden ohne Capture-Endpoint uebersprungen.
   Siehe [T-527](./specs/T-527-sidecar-testabdeckung-und-ci.md).

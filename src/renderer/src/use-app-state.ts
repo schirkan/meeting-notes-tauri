@@ -78,6 +78,11 @@ function identifiedSpeakers(segments: TranscriptSegment[]) {
 export function useAppState(aboutOpen: boolean) {
   const [status, setStatus] = useState<TranscriptStatus>(initialStatus)
   const [segments, setSegments] = useState<TranscriptSegment[]>([])
+  // T-530: Der Meeting-Titel kommt aus der Erkennung (Fenster der
+  // Meeting-App) und bleibt im UI editierbar.
+  const [meetingTitle, setMeetingTitle] = useState('')
+  const meetingTitleRef = useRef('')
+  meetingTitleRef.current = meetingTitle
   const [quitExportRequest, setQuitExportRequest] = useState<string | null>(null)
   const [lastError, setLastError] = useState<TranscriptError | null>(null)
   const [runtimeIssue, setRuntimeIssue] = useState<string | null>(null)
@@ -367,7 +372,16 @@ export function useAppState(aboutOpen: boolean) {
         nativeStartRef.current = null
         replayNativeStartEvents(pending.events)
       }
-      showInfo(`Meeting detected (${detected.processName}). ${settingsRef.current.transcription.mode === 'batch' ? 'Local recording' : 'Transcription'} starts automatically.`)
+      // T-530: Der Titel des Meeting-Fensters benennt das Meeting.
+      const detectedTitle = detected.title?.trim() ?? ''
+      if (detectedTitle) setMeetingTitle(detectedTitle)
+      const label = detectedTitle
+        ? `Meeting detected: ${detectedTitle}`
+        : `Meeting detected (${detected.processName})`
+      const autoStart = settingsRef.current.autoStart.enabled
+      showInfo(autoStart
+        ? `${label}. ${settingsRef.current.transcription.mode === 'batch' ? 'Local recording' : 'Transcription'} starts automatically.`
+        : `${label}. Automatic start is off.`)
     })
 
     // T-300: Ein abgestuerzter Sidecar muss fuer den Nutzer sichtbar sein.
@@ -1053,7 +1067,7 @@ export function useAppState(aboutOpen: boolean) {
 
   const onCopyTranscript = async () => {
     try {
-      await window.transcriptApi.copyTranscript(labeledSegments, batchTranscriptStart)
+      await window.transcriptApi.copyTranscript(labeledSegments, batchTranscriptStart, meetingTitleRef.current)
       showInfo('The final transcript was copied to the clipboard.')
     } catch (error) {
       const message = errorDetail(error, 'Copy failed.')
@@ -1112,13 +1126,13 @@ export function useAppState(aboutOpen: boolean) {
   const lastSavedExportRef = useRef<string | null>(null)
   const persistTranscript = async (segmentsToExport: TranscriptSegment[], { reuseSaved = false, background = false, startedAt = undefined as string | undefined } = {}) => {
     if (!segmentsToExport.some((segment) => segment.state === 'final')) return
-    const markdown = buildTranscriptMarkdown(segmentsToExport, new Date(), startedAt)
+    const markdown = buildTranscriptMarkdown(segmentsToExport, new Date(), startedAt, meetingTitleRef.current)
     const key = JSON.stringify([segmentsToExport.at(-1)?.sessionId, settingsRef.current.transcript.markdownExport.path, markdown])
     const pending = pendingExportsRef.current
     const current = pending.get(key)
     if (current) return current
     if (reuseSaved && lastSavedExportRef.current === key) return
-    const write = window.transcriptApi.saveTranscriptMarkdown(markdown).then((path) => {
+    const write = window.transcriptApi.saveTranscriptMarkdown(markdown, meetingTitleRef.current).then((path) => {
       lastSavedExportRef.current = key
       setToast((previous) => background && previous?.variant === 'error' ? previous : {
         message: `Transcript saved: ${path}`, variant: 'info', persistent: false
@@ -1401,6 +1415,8 @@ export function useAppState(aboutOpen: boolean) {
     onResume,
     runtimeIssue,
     segments,
+    meetingTitle,
+    setMeetingTitle,
     setConfigDraft,
     dialogSettings,
     setDialogSettings,

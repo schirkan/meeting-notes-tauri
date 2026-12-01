@@ -20,8 +20,8 @@ Diese Spezifikation ist die **Windows-Variante** von `../meeting-notes/SPEC-v0.1
 
 Die Checkboxen wurden gegen den **Code** geprueft, nicht gegen den Spec-Status:
 jeder abgehakte Punkt traegt den Beleg im Klartext (`Beleg: …`), jeder offene
-Punkt nennt den konkreten Grund (`- **offen**: …`). Ergebnis: **51 Specs** als
-`umgesetzt` bzw. `teils umgesetzt` markiert, **31 offene Punkte in 14 Specs**.
+Punkt nennt den konkreten Grund (`- **offen**: …`). Ergebnis: **52 Specs** als
+`umgesetzt` bzw. `teils umgesetzt` markiert, **22 offene Punkte in 13 Specs**.
 Vorher waren ueber 70 Checkboxen offen, obwohl die Funktion ueberwiegend fertig
 und verifiziert war - die Specs sind jetzt mit dem Stand der Implementierung
 deckungsgleich.
@@ -47,7 +47,7 @@ _Dieser Abschnitt wird von `npm run docs:specs` aus den Spec-Dateien erzeugt._
 | T-524 | Clean-Machine-Nachweis am getrimmten Portable-ZIP: kein Azure-Konto oder Key, dokumentierte Wi… |
 | T-525 | Reales Mikrofon und Loopback zusammen aufnehmen; Synchronitaet und automatisches Stoppen am Me… |
 
-### Offen als bewusste Entscheidung (17 Punkte)
+### Offen als bewusste Entscheidung (8 Punkte)
 
 | Spec | Punkt | Warum offen |
 |---|---|---|
@@ -59,15 +59,6 @@ _Dieser Abschnitt wird von `npm run docs:specs` aus den Spec-Dateien erzeugt._
 | T-513 | Fenster-/Applikations-Fallback nur bei nachgewiesenem Bedarf ergaenze… | Der Nutzer bestaetigte am 28.11.2026, dass Teams funktioniert. Fuer den bestaetigten Teams-Fall ist kein Fallback noetig; daraus… |
 | T-520 | Kosten-, Qualitaets-, Proxy- und Portable-Nachweise fuer die MAI-Frei… | Der Nutzer hat den Freigabevorbehalt am 28.11.2026 bestaetigt. Die separat abgefragten Nachweise in… |
 | T-523 | Laufzeitnachweis fuer die experimentellen Modelle auf Windows x64. | Laut Nutzerrueckmeldung vom 28.11.2026 ist die SAPI-Qualitaet weiterhin sehr schlecht. Quellenisolation, Dauerlauf und WebView2-M… |
-| T-530 | **Titel im Sidecar aufloesen**: Der Erkennungsprozess liest den Fenst… | Umsetzung steht aus; der Mechanismus ist in T-513 (Fenstertitel als Win32-Baustein) und im Sidecar-Code belegt. |
-| T-530 | **Keine neue Abhaengigkeit**: Die Aufloesung passiert als P/Invoke im… | Umsetzung steht aus. |
-| T-530 | **Titelregeln**: Der Rohtitel wird bereinigt: App-Suffixe wie "Micros… | Regeln sind festgelegt, die Umsetzung steht aus. |
-| T-530 | **Prozesssuche statt fester PID**: Bevorzugt wird das Fenster der erk… | Regel ist festgelegt, die Umsetzung steht aus. |
-| T-530 | **Rust uebernimmt den Titel**: `MeetingDetectedPayload` erhaelt ein o… | Umsetzung steht aus. |
-| T-530 | **Titel im UI**: Die Oberflaeche zeigt den erkannten Titel der laufen… | Umsetzung steht aus. |
-| T-530 | **Titel im Export**: Das Frontmatter `title` des Markdown-Exports tra… | Umsetzung steht aus. |
-| T-530 | **Manueller Start nutzt den Kontext**: Startet der Nutzer die Aufnahm… | Umsetzung steht aus. |
-| T-530 | **Tests**: Die Sidecar-Validierung prueft die Titelregeln an Beispiel… | Tests stehen aus. |
 
 ### Nächste Schritte auf dem Zielrechner
 
@@ -256,7 +247,7 @@ Eine portable, unsignierte Windows-Anwendung fuer Live-Transkripte und lokale Au
 
 ## 8.3 Sidecar-Testabdeckung (T-527)
 
-- Die Sidecar-Logik wird mit einem eigenen C#-Validierungslauf geprueft: 746 Assertions gegen die Quellen (`npm run test:sidecar`) und 759 gegen das publizierte, getrimmte Single-File-Binary (`npm run test:sidecar:published`).
+- Die Sidecar-Logik wird mit einem eigenen C#-Validierungslauf geprueft: 786 Assertions gegen die Quellen (`npm run test:sidecar`) und 799 gegen das publizierte, getrimmte Single-File-Binary (`npm run test:sidecar:published`).
 - Der Lauf deckt Argument-Parsing, Proxy-Optionen, Modell- und Sprachwahl, Diarization, Protokoll-Kommandos, Batch-Dispatch, das JSON-Lines-Protokoll und den selbststaendigen Betrieb ohne installierte .NET-Runtime ab.
 - Zwei Proben brauchen ein echtes Mikrofon (Erkennungsmodus mit fremder Capture-Sitzung, bestehende Session). Fehlt ein Capture-Endpoint, werden sie uebersprungen; der Rest der Pruefungen laeuft ohne Audio-Hardware.
 - Der CI-Job `sidecar` und der Release-Workflow fuehren beide Laeufe aus. Details: [T-527](./specs/T-527-sidecar-testabdeckung-und-ci.md).

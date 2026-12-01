@@ -51,6 +51,8 @@ export function App() {
     onCheckBatchModel,
     onTranscribeBatchAudio,
     knownSpeakers,
+    meetingTitle,
+    setMeetingTitle,
     onCopyTranscript,
     onExportTranscript,
     autoScrollEnabled,
@@ -151,6 +153,9 @@ export function App() {
           speakersOpen={showSpeakers}
           speakersDisabled={!canShowSpeakers}
           debugVisible={debugVisible}
+          transcriptToolbar={!home}
+          meetingTitle={meetingTitle}
+          onMeetingTitleChange={setMeetingTitle}
           onToggleSpeakers={() => setSpeakersOpen((open) => !open)}
           onOpenAbout={() => setAboutOpen(true)}
           onToggleDevtools={onToggleDevtools}

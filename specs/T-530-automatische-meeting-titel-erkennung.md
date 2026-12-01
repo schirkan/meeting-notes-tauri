@@ -1,7 +1,7 @@
 # T-530: Automatische Meeting-Titel-Erkennung aus dem Fenstertitel
 
 ## Kontext
-Status: geplant (9 Punkte offen)
+Status: umgesetzt
 Prioritaet: medium
 Abhaengigkeiten: T-513, T-506, T-201
 
@@ -22,15 +22,15 @@ keinen Ort, kein Datum, keine Teilnehmerliste aus dem Kalender - die Daten
 bleiben lokal in der App und im Export.
 
 ## Done When
-- [ ] **Titel im Sidecar aufloesen**: Der Erkennungsprozess liest den Fenstertitel des erkannten Meeting-Prozesses ueber die Win32-API (`EnumWindows`, `GetWindowThreadProcessId`, `GetWindowTextW`, `IsWindowVisible`) und liefert ihn als optionales Feld `title` im Ereignis `meeting_detected`. - **offen**: Umsetzung steht aus; der Mechanismus ist in T-513 (Fenstertitel als Win32-Baustein) und im Sidecar-Code belegt.
-- [ ] **Keine neue Abhaengigkeit**: Die Aufloesung passiert als P/Invoke im vorhandenen .NET-Sidecar (`sidecar/WindowTitleResolver.cs`), ohne neue NuGet-Pakete und ohne neue Rust-Krate. - **offen**: Umsetzung steht aus.
-- [ ] **Titelregeln**: Der Rohtitel wird bereinigt: App-Suffixe wie "Microsoft Teams", "Zoom Meeting" oder "Slack" (mit Trennzeichen davor) entfallen, fuehrende und folgende Trennzeichen und Leerraum werden entfernt, generische Namen ("Microsoft Teams", "Zoom Meeting", "Chat", "Meeting") gelten als "kein Titel", Steuerzeichen werden entfernt, die Laenge ist auf 120 Zeichen begrenzt. - **offen**: Regeln sind festgelegt, die Umsetzung steht aus.
-- [ ] **Prozesssuche statt fester PID**: Bevorzugt wird das Fenster der erkannten Prozess-ID. Hat es keinen brauchbaren Titel, werden die Fenster anderer Prozesse mit demselben Programmnamen geprueft (Teams verteilt seine Fenster auf mehrere Prozesse). - **offen**: Regel ist festgelegt, die Umsetzung steht aus.
-- [ ] **Rust uebernimmt den Titel**: `MeetingDetectedPayload` erhaelt ein optionales `title: Option<String>`; der Wert wird als Meeting-Kontext gehalten und ueber das bestehende Ereignis `transcript:meeting-detected` an den Renderer weitergereicht. Ein Sidecar ohne Titel liefert `None` - kein Protokoll-Bump, weil das Feld optional ist. - **offen**: Umsetzung steht aus.
-- [ ] **Titel im UI**: Die Oberflaeche zeigt den erkannten Titel der laufenden Sitzung (Statuskarte) und nennt die Quelle im Debug-Log. - **offen**: Umsetzung steht aus.
-- [ ] **Titel im Export**: Das Frontmatter `title` des Markdown-Exports traegt den erkannten Titel; ohne Titel bleibt es bei "Meeting Notes <Datum>". Der Dateiname wird zu `<Titel-Kurzform>-<Zeitstempel>.md`; die Kurzform ist auf 60 Zeichen gekuerzt und enthaelt keine fuer Windows unzulaessigen Zeichen. Ohne Titel bleibt der Dateiname unveraendert. - **offen**: Umsetzung steht aus.
-- [ ] **Manueller Start nutzt den Kontext**: Startet der Nutzer die Aufnahme selbst, greift der zuletzt erkannte Meeting-Kontext, solange das Meeting laeuft; danach greift der Titel der naechsten Erkennung. Ohne Kontext bleibt der Fallback. Dafuer laeuft der Erkennungsprozess auch ohne aktivierten Auto-Start - er beobachtet nur (Core Audio, keine Aufnahme, kein Azure), die Startentscheidung bleibt in Rust. - **offen**: Umsetzung steht aus.
-- [ ] **Tests**: Die Sidecar-Validierung prueft die Titelregeln an Beispielen (Suffix, generischer Name, Laenge, Steuerzeichen), ein Rust-Test prueft das optionale Payload-Feld und die Dateinamens-Kurzform, ein UI-Test prueft den Titel im Export. - **offen**: Tests stehen aus.
+- [x] **Titel im Sidecar aufloesen**: Der Erkennungsprozess liest den Fenstertitel des erkannten Meeting-Prozesses ueber die Win32-API (`EnumWindows`, `GetWindowThreadProcessId`, `GetWindowTextW`, `IsWindowVisible`) und liefert ihn als optionales Feld `title` im Ereignis `meeting_detected`. - **Beleg:** `sidecar/WindowTitleResolver.cs` (`ResolveForProcess`, P/Invoke ohne NuGet-Paket), `sidecar/MeetingDetectedPayload.cs` (Feld `title` mit `JsonIgnore(WhenWritingNull)`), `sidecar/Program.cs` reicht den Titel im `--detect-only`-Pfad weiter.
+- [x] **Keine neue Abhaengigkeit**: Die Aufloesung passiert als P/Invoke im vorhandenen .NET-Sidecar (`sidecar/WindowTitleResolver.cs`), ohne neue NuGet-Pakete und ohne neue Rust-Crate. - **Beleg:** `sidecar/MeetingNotes.Sidecar.csproj` und `src-tauri/Cargo.toml` ohne neue Abhaengigkeit.
+- [x] **Titelregeln**: Der Rohtitel wird bereinigt: App-Suffixe wie "Microsoft Teams", "Zoom Meeting" oder "Slack" (mit Trennzeichen davor) entfallen, fuehrende und folgende Trennzeichen und Leerraum werden entfernt, generische Namen ("Microsoft Teams", "Zoom Meeting", "Chat", "Meeting") gelten als "kein Titel", Steuerzeichen werden entfernt, die Laenge ist auf 120 Zeichen begrenzt. - **Beleg:** `sidecar/Validation/WindowTitleValidation.cs` mit 40 neuen Assertions (Suffix, generische Namen, Steuerzeichen, Laenge, Wire-Format).
+- [x] **Prozesssuche statt fester PID**: Bevorzugt wird das Fenster der erkannten Prozess-ID. Hat es keinen brauchbaren Titel, werden die Fenster anderer Prozesse mit demselben Programmnamen geprueft (Teams verteilt seine Fenster auf mehrere Prozesse). - **Beleg:** `WindowTitleResolver.ResolveForProcess` sammelt zuerst die Fenster der Prozess-ID und danach die Fenster gleichen Programmnamens; `WindowTitleValidation` prueft beide Wege.
+- [x] **Rust uebernimmt den Titel**: `MeetingDetectedPayload` erhaelt ein optionales `title: Option<String>`; der Wert wird als Meeting-Kontext gehalten und ueber das bestehende Ereignis `transcript:meeting-detected` an den Renderer weitergereicht. Ein Sidecar ohne Titel liefert `None` - kein Protokoll-Bump, weil das Feld optional ist. - **Beleg:** `src-tauri/src/sidecar.rs` und `src-tauri/src/autostart.rs`; Rust-Test `parse_meeting_detected` mit und ohne Titel, das Protokoll bleibt 2.0.0.
+- [x] **Titel im UI**: Die Oberflaeche zeigt den erkannten Titel der laufenden Sitzung und nennt die Quelle im Debug-Log. - **Beleg:** zweite Toolbar auf der Transkriptseite (`src/renderer/src/components/HeroStatusCard.tsx`, `.console-toolbar`) mit dem Eingabefeld "Meeting title"; der Renderer uebernimmt den Titel aus `transcript:meeting-detected` (`src/renderer/src/use-app-state.ts`).
+- [x] **Titel im Export**: Das Frontmatter `title` des Markdown-Exports traegt den erkannten Titel; ohne Titel bleibt es bei "Meeting Notes <Datum>". Der Dateiname wird zu `<Titel-Kurzform>-<Zeitstempel>.md`; die Kurzform ist auf 60 Zeichen gekuerzt und enthaelt keine fuer Windows unzulaessigen Zeichen. Ohne Titel bleibt der Dateiname unveraendert. - **Beleg:** `src/shared/transcript-markdown.ts` und `src-tauri/src/commands.rs` mit Rust-Tests fuer Frontmatter und Dateinamen-Kurzform.
+- [x] **Manueller Start nutzt den Kontext**: Startet der Nutzer die Aufnahme selbst, greift der zuletzt erkannte Meeting-Kontext, solange das Meeting laeuft; danach greift der Titel der naechsten Erkennung. Ohne Kontext bleibt der Fallback. Dafuer laeuft der Erkennungsprozess auch ohne aktivierten Auto-Start - er beobachtet nur (Core Audio, keine Aufnahme, kein Azure), die Startentscheidung bleibt in Rust. - **Beleg:** `src-tauri/src/autostart.rs` startet die Erkennung auch ohne aktivierten Auto-Start; die doppelte Meldung beim Aufnahmestart ist entfernt.
+- [x] **Tests**: Die Sidecar-Validierung prueft die Titelregeln an Beispielen (Suffix, generischer Name, Laenge, Steuerzeichen), ein Rust-Test prueft das optionale Payload-Feld und die Dateinamens-Kurzform, ein UI-Test prueft den Titel im Export. - **Beleg:** 786 Sidecar-Assertions gegen die Quellen (`npm run test:sidecar`) und 799 gegen das publizierte Binary, 66 Rust-Tests, 146 Node-/UI-Tests (`npm run test:unit`) mit dem Fall "a detected meeting fills the meeting title and the copy uses it".
 
 ## Approach
 - **Im Sidecar, nicht in Rust**: Der Erkennungsprozess kennt die Prozess-ID des
@@ -73,7 +73,15 @@ bleiben lokal in der App und im Export.
 - Der Titel ist Metadaten des eigenen Meetings. Er erscheint in UI und
   Export, wird aber nicht an Azure uebertragen - nur der Ton geht zum
   Dienst.
-- Umbenennen des Titels in der App ist nicht Teil dieses Specs.
+
+## Ergaenzung nach der Umsetzung
+- Das in dieser Spec ausgeschlossene Umbenennen des Titels ist doch enthalten:
+  die zweite Toolbar der Transkriptseite traegt ein editierbares Feld
+  "Meeting title". Der Wert geht in Kopie und Export ein. Die Aktionen
+  Copy, Clear und Speakers sowie der Timer stehen in derselben Zeile, damit
+  die Transkriptseite eine eigene Werkzeugzeile hat.
+- Der Kopf bleibt auf der Transkriptseite fuer Aufnahme, Stop, Einstellungen
+  und das Overflow-Menue. Auf der Startseite gibt es keine zweite Toolbar.
 
 ## Verifikation
 - `npm run test:sidecar` - Sidecar-Validierung mit den neuen Titelfaellen
