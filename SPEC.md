@@ -20,7 +20,7 @@ Diese Spezifikation ist die **Windows-Variante** von `../meeting-notes/SPEC-v0.1
 
 Die Checkboxen wurden gegen den **Code** geprueft, nicht gegen den Spec-Status:
 jeder abgehakte Punkt traegt den Beleg im Klartext (`Beleg: …`), jeder offene
-Punkt nennt den konkreten Grund (`- **offen**: …`). Ergebnis: **52 Specs** als
+Punkt nennt den konkreten Grund (`- **offen**: …`). Ergebnis: **53 Specs** als
 `umgesetzt` bzw. `teils umgesetzt` markiert, **22 offene Punkte in 13 Specs**.
 Vorher waren ueber 70 Checkboxen offen, obwohl die Funktion ueberwiegend fertig
 und verifiziert war - die Specs sind jetzt mit dem Stand der Implementierung
@@ -169,6 +169,7 @@ Eine portable, unsignierte Windows-Anwendung fuer Live-Transkripte und lokale Au
 - Die Startseite trennt **Record a meeting** und **Transcribe audio files**. Quellenschalter und Geraeteauswahl stehen unter **Audio devices**; Live-Modelloptionen stehen getrennt von den Dateioptionen. Aenderungen werden sofort seriell gespeichert. Im Dateibereich unterstuetzt Azure MAI Sprechererkennung und automatische Spracherkennung, das Live-Modell trennt keine Sprecher. **Home** kehrt aus dem abgeschlossenen Transkript zur Startseite zurueck, ohne Text zu loeschen. Siehe [T-525](./specs/T-525-batch-transkription-und-lokale-aufnahme.md).
 - Die Startseite verlinkt den Dialog **Cost per model**. Er listet die vier Modelle untereinander mit Azure-Listenpreisen in Euro pro Audiostream fuer die Region Sweden Central (Stand 30.11.2026), kurzen Extras je Modell - bei Azure Speech inklusive der bezahlten Add-ons Sprechererkennung und automatische Spracherkennung (je +€0.270/h, live) - und oeffnet ueber **Open Azure pricing** die offizielle Preisliste. Siehe [T-528](./specs/T-528-kostenuebersicht-pro-modell.md).
 - Web Speech startet die native Erkennung nach einem Fehler neu, statt die Aufnahme zu beenden: bis zu drei Versuche, Berechtigungs- und Modellfehler beenden die Sitzung sofort. Siehe [T-529](./specs/T-529-web-speech-neustart-nach-fehler.md).
+- Ohne Sprechererkennung und mit genau einer aktiven Audioquelle bleibt das Sprecherlabel weg und die Sprecherauswahl ist deaktiviert - jede Zeile wuerde sonst denselben Quellnamen zeigen. Mit zwei Quellen oder mit Sprechererkennung bleiben Label und Auswahl sichtbar. Siehe [T-531](./specs/T-531-sprecherauswahl-und-sprecherlabel.md).
 - Nach einem Sidecar-Crash kann der Nutzer mit **Start** eine neue Sitzung beginnen, ohne die App neu zu starten. Kein automatischer Reconnect; das alte Transkript bleibt bis zum manuellen Start erhalten. Veraltete Prozess-Events/Timeouts werden ignoriert und absichtliches Stoppen meldet keinen Crash.
 - **Transcription** im Settings-Dialog enthaelt Auto-Start, Auto-Stop und den automatischen Markdown-Export mit optionalem Pfad und nativem Ordner-Picker. Leer bedeutet Anwendungsverzeichnis. Die Fensteroptionen stehen unter **General**.
 - Die initiale Fenstergroesse ist 950 x 650 logische Pixel; das Fenster bleibt skalierbar.
@@ -367,6 +368,7 @@ generierte Uebersicht im Abschnitt **Stand der Specs** fasst offene Punkte zusam
 - [T-516: Englische Oberflaeche und oeffentliche Doku](./specs/T-516-englische-oberflaeche-und-oeffentliche-doku.md)
 - [T-528: Kostenuebersicht pro Modell](./specs/T-528-kostenuebersicht-pro-modell.md)
 - [T-529: Web Speech nach einem Fehler neu starten](./specs/T-529-web-speech-neustart-nach-fehler.md)
+- [T-531: Sprecherauswahl und Sprecherlabel nur mit Information](./specs/T-531-sprecherauswahl-und-sprecherlabel.md)
 
 ### Qualitaet, Build und Release
 - [T-500: Qualitaetssicherung und Akzeptanz](./specs/T-500-qualitaetssicherung-und-akzeptanztests.md)

@@ -50,6 +50,22 @@ export function formatSpeakerKey(key: string): string {
   return source ? `${source === 'mic' ? 'Mic' : 'Speaker'} · ${speaker}` : speaker
 }
 
+/**
+ * T-531: Das Sprecherlabel traegt nur Information, wenn Sprechererkennung
+ * laeuft, mehr als eine Audioquelle aktiv ist oder das Transkript bereits
+ * erkannte Sprecher enthaelt. Sonst zeigt jede Zeile denselben Quellnamen
+ * ("Mic") und die Sprecherauswahl ist sinnlos.
+ */
+export function speakerLabelsVisible(options: {
+  diarizationEnabled: boolean
+  activeSources: number
+  identifiedSpeakers: number
+}): boolean {
+  if (options.diarizationEnabled) return true
+  if (options.identifiedSpeakers > 0) return true
+  return options.activeSources > 1
+}
+
 export function getSpeakerClass(key: string): string {
   const separator = key.indexOf(':')
   const source = separator < 0 ? '' : key.slice(0, separator)

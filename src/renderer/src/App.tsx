@@ -13,6 +13,7 @@ import { AudioPanel } from './components/AudioPanel'
 import { LiveModelPanel } from './components/LiveModelPanel'
 import { SettingsPanel } from './components/SettingsPanel'
 import { SpeakerMappingPanel } from './components/SpeakerMappingPanel'
+import { speakerLabelsVisible } from './speaker-utils'
 import { TranscriptPanel } from './components/TranscriptPanel'
 import { useAppState } from './use-app-state'
 
@@ -106,7 +107,15 @@ export function App() {
     dismissToast
   } = useAppState(aboutOpen)
   const batch = savedFeatures.mode === 'batch'
-  const canShowSpeakers = !home && (segments.length > 0 || (status.running && !batch))
+  // T-531: Ohne Sprechererkennung und mit genau einer Audioquelle traegt das
+  // Sprecherlabel keine Information: jede Zeile zeigt denselben Quellnamen.
+  // Die Sprecherauswahl bleibt dann deaktiviert und das Label ausgeblendet.
+  const activeSources = (settings.transcription.mic ? 1 : 0) + (settings.transcription.speaker ? 1 : 0)
+  const diarizationEnabled = batch
+    ? fileDefaults.diarization && fileDefaults.model !== 'windows-sapi'
+    : savedFeatures.diarization && settings.diarization
+  const showSpeakerLabels = speakerLabelsVisible({ diarizationEnabled, activeSources, identifiedSpeakers: knownSpeakers.length })
+  const canShowSpeakers = !home && showSpeakerLabels && (segments.length > 0 || (status.running && !batch))
   const showSpeakers = canShowSpeakers && speakersOpen
   const busy = isLoadingInitialData || isStarting || status.running || batchAction !== null
   const idle = !isLoadingInitialData && !isStarting && !status.running
@@ -152,6 +161,7 @@ export function App() {
           startedAtLabel={startedAtLabel}
           speakersOpen={showSpeakers}
           speakersDisabled={!canShowSpeakers}
+    speakersDisabledReason={!showSpeakerLabels ? 'Speaker mapping needs speaker recognition or a second audio source' : undefined}
           debugVisible={debugVisible}
           transcriptToolbar={!home}
           meetingTitle={meetingTitle}
@@ -214,6 +224,7 @@ export function App() {
             setSpeakerAliases={setSpeakerAliases}
             following={autoScrollEnabled}
             onFollow={onFollowTranscript}
+            showSpeakerLabels={showSpeakerLabels}
           />
           <aside className="console-inspector" id="console-speakers" hidden={!showSpeakers} aria-labelledby="console-speakers-title">
             <SpeakerMappingPanel

@@ -53,6 +53,10 @@ Aenderungschronik, historischen Build-Messungen oder Migrationsanleitungen hier 
   **Hide from taskbar** ist eine separate Einstellung. Das Icon ist bei Aufnahme rot,
   bei Pause gelb, nach Stop wieder in Originalfarbe.
   Siehe [T-514](./specs/T-514-systray-und-schliessen-verhalten.md).
+
+Ohne Sprechererkennung und mit genau einer aktiven Audioquelle bleibt das
+Sprecherlabel weg und die Sprecherauswahl ist deaktiviert. Siehe
+[T-531](./specs/T-531-sprecherauswahl-und-sprecherlabel.md).
 - Einstellungen stehen auf einer scrollenden Seite ohne Tabs oder Bereichsnavigation:
   **General**, **Transcription**, **Azure**, **Proxy**. Quellen und Live-Modelloptionen
   stehen auf der Startseite und werden sofort gespeichert. Der Dialog hat

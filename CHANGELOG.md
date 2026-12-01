@@ -8,6 +8,7 @@
 - The start page shows the hint "(Only for headset setup. May cost extra!)" behind the **Speaker Loopback** label when the microphone and the speaker loopback are both selected in live mode.
 
 ### Changed
+- Without speaker recognition and with only one active audio source, the transcript hides the speaker label and the **Speakers** button is disabled with a hint: every row would show the same source name. With two sources or with speaker recognition, label and speaker mapping stay available.
 - The cost dialog no longer advertises free Azure usage and names the paid add-ons of the live model: speaker recognition and automatic language detection each add €0.270/h per audio hour, so the live price with both is €1.438/h. For files both add-ons are included in the file price.
 - The cost dialog states that Azure MAI Transcribe separates speakers for files, not for the live model. The file panel keeps speaker recognition and automatic language detection enabled for MAI, because MAI-Transcribe-2 supports both in the file API.
 

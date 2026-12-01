@@ -18,6 +18,8 @@ type HeroStatusCardProps = {
   startedAtLabel: string
   speakersOpen: boolean
   speakersDisabled: boolean
+  /** Begruendung fuer den deaktivierten Sprecherknopf (T-531). */
+  speakersDisabledReason?: string
   debugVisible: boolean
   /** Zweite Toolbar nur auf der Transkriptseite (T-530). */
   transcriptToolbar: boolean
@@ -81,7 +83,8 @@ export function HeroStatusCard(props: HeroStatusCardProps) {
   )
   const speakersButton = (
     <button type="button" onClick={props.onToggleSpeakers} disabled={props.speakersDisabled} aria-expanded={props.speakersOpen}
-      aria-controls="console-speakers" aria-label={speakerLabel} title={speakerLabel}><Icon name="users" /><span>Speakers</span></button>
+      aria-controls="console-speakers" aria-label={speakerLabel}
+      title={props.speakersDisabled ? props.speakersDisabledReason ?? speakerLabel : speakerLabel}><Icon name="users" /><span>Speakers</span></button>
   )
   const timer = props.durationLabel !== '00:00' && (
     <span className={`live-badge ${status.paused ? 'paused' : status.running ? '' : 'stopped'}`}

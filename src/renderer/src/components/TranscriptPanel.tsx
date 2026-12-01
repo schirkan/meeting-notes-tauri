@@ -11,10 +11,12 @@ type TranscriptPanelProps = {
   setSpeakerAliases: React.Dispatch<React.SetStateAction<Record<string, string>>>
   following: boolean
   onFollow: () => void
+  /** T-531: Ohne Sprechererkennung und mit einer Quelle bleibt das Label weg. */
+  showSpeakerLabels: boolean
 }
 
-function TranscriptRow({ segment, getSpeakerLabel, speakerAliases, setSpeakerAliases }: Pick<TranscriptPanelProps,
-  'getSpeakerLabel' | 'speakerAliases' | 'setSpeakerAliases'> & { segment: TranscriptSegment }) {
+function TranscriptRow({ segment, getSpeakerLabel, speakerAliases, setSpeakerAliases, showSpeakerLabels }: Pick<TranscriptPanelProps,
+  'getSpeakerLabel' | 'speakerAliases' | 'setSpeakerAliases' | 'showSpeakerLabels'> & { segment: TranscriptSegment }) {
   const identity = getSpeakerIdentity(segment)
   const identified = hasIdentifiedSpeaker(segment)
   const label = identified ? getSpeakerLabel(identity) : formatTranscriptSource(segment.source)
@@ -39,7 +41,7 @@ function TranscriptRow({ segment, getSpeakerLabel, speakerAliases, setSpeakerAli
   return (
     <li className={`segment ${segment.state}`}>
       <div className="segment-heading">
-        {identified ? <div className={`speaker-editor speaker-tone ${getSpeakerClassForIdentity(identity)}`}>
+        {showSpeakerLabels && (identified ? <div className={`speaker-editor speaker-tone ${getSpeakerClassForIdentity(identity)}`}>
           <button ref={buttonRef} className="speaker-badge" type="button" hidden={editing} title={`Change speaker name: ${label}`}
             onClick={() => { originalAlias.current = speakerAliases[identity]; setAlias(label); setEditing(true) }}>{label}</button>
           {editing && <input ref={inputRef} aria-label="Speaker name" value={speakerAliases[identity] ?? ''}
@@ -48,7 +50,7 @@ function TranscriptRow({ segment, getSpeakerLabel, speakerAliases, setSpeakerAli
               if (event.key === 'Escape') { event.preventDefault(); setAlias(originalAlias.current); finish() }
               if (event.key === 'Enter') { event.preventDefault(); finish() }
             }} />}
-        </div> : label && <div className="speaker-editor speaker-tone"><span className="speaker-badge">{label}</span></div>}
+        </div> : label && <div className="speaker-editor speaker-tone"><span className="speaker-badge">{label}</span></div>)}
         <span className="segment-meta">{new Date(segment.timestampIso).toLocaleTimeString('en-US')}{segment.language && ` | ${segment.language}`}</span>
       </div>
       <div className="segment-text">{segment.text}</div>
@@ -59,7 +61,7 @@ function TranscriptRow({ segment, getSpeakerLabel, speakerAliases, setSpeakerAli
 export function TranscriptPanel(props: TranscriptPanelProps) {
   return (
     <section className="console-transcript transcript-panel" aria-label="Transcript">
-      {props.segments.length > 0 && <div className="console-column-labels"><span>TIME / SPEAKER</span><span>TRANSCRIPT</span></div>}
+      {props.segments.length > 0 && <div className="console-column-labels"><span>{props.showSpeakerLabels ? 'TIME / SPEAKER' : 'TIME'}</span><span>TRANSCRIPT</span></div>}
       {props.segments.length === 0 && <p className="empty">No data yet.</p>}
       <ul ref={props.transcriptListRef} className="transcript-list" tabIndex={0} aria-label="Transcript entries">
         {props.segments.map((segment) => <TranscriptRow key={segment.id} segment={segment} {...props} />)}

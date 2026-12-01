@@ -1953,6 +1953,17 @@ async function emitSegments(page, count = 2) {
   await page.locator('.segment').nth(count - 1).waitFor()
 }
 
+// Segmente ohne Sprecherkennung: das Label zeigt nur den Quellnamen.
+async function emitSourceOnlySegments(page, source = 'mic', id = 'source-1') {
+  await page.waitForFunction(() => typeof window.emitSegment === 'function')
+  await page.evaluate((input) => {
+    window.emitSegment({ id: input.id, sessionId: 'source-session', source: input.source, speaker: '',
+      speakerIdentified: false, language: 'en-US', timestampIso: new Date(2026, 10, 18, 9, 13, 1).toISOString(),
+      text: 'A single source without speaker recognition.', state: 'final' })
+  }, { source, id })
+  await page.locator('.segment').first().waitFor()
+}
+
 test('Quit export includes late finals and aliases and reports write failure before allowing a retry', async () => {
   const page = await openApp({
     configState: { exists: true, path: 'test-config', config: validConfig },
@@ -2503,6 +2514,55 @@ test('the transcript page adds a second toolbar with copy, clear, speakers, the 
     assert.equal(await title.inputValue(), '')
     await title.fill('Sprint Review')
     assert.equal(await title.inputValue(), 'Sprint Review')
+  } finally { await page.close() }
+})
+
+test('without speaker recognition and a single source the speaker label is hidden and the speaker selection is disabled', async () => {
+  const page = await openApp({
+    configState: { exists: true, path: 'test-config', config: validConfig },
+    running: true,
+    diarization: false,
+    transcription: { mic: true, speaker: false }
+  })
+  try {
+    await emitSourceOnlySegments(page)
+    // Jede Zeile wuerde denselben Quellnamen zeigen, also kein Label.
+    assert.equal(await page.locator('.speaker-badge').count(), 0)
+    assert.equal(await page.locator('.console-column-labels').innerText(), 'TIME\nTRANSCRIPT')
+    // Die Sprecherauswahl ist deaktiviert und nennt den Grund.
+    const speakers = page.getByRole('button', { name: 'Speaker mapping show' })
+    assert.ok(await speakers.isDisabled())
+    assert.match(await speakers.getAttribute('title'), /speaker recognition or a second audio source/)
+  } finally { await page.close() }
+})
+
+test('the speaker label stays with two sources even without speaker recognition', async () => {
+  const page = await openApp({
+    configState: { exists: true, path: 'test-config', config: validConfig },
+    running: true,
+    diarization: false,
+    transcription: { mic: true, speaker: true }
+  })
+  try {
+    await emitSourceOnlySegments(page, 'mic', 'source-1')
+    await emitSourceOnlySegments(page, 'speaker', 'source-2')
+    assert.deepEqual(await page.locator('.speaker-badge').allTextContents(), ['Mic', 'Speaker Loopback'])
+    assert.ok(await page.getByRole('button', { name: 'Speaker mapping show' }).isEnabled())
+  } finally { await page.close() }
+})
+
+test('the speaker label stays with speaker recognition even with a single source', async () => {
+  const page = await openApp({
+    configState: { exists: true, path: 'test-config', config: validConfig },
+    running: true,
+    diarization: true,
+    transcription: { mic: true, speaker: false }
+  })
+  try {
+    await emitSourceOnlySegments(page)
+    assert.equal(await page.locator('.speaker-badge').count(), 1)
+    assert.equal(await page.locator('.console-column-labels').innerText(), 'TIME / SPEAKER\nTRANSCRIPT')
+    assert.ok(await page.getByRole('button', { name: 'Speaker mapping show' }).isEnabled())
   } finally { await page.close() }
 })
 
