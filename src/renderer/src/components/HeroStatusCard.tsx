@@ -75,6 +75,10 @@ export function HeroStatusCard(props: HeroStatusCardProps) {
       aria-label="Clear transcript" title={status.running ? 'Stop the transcription to clear the transcript' : 'Clear transcript'}>
       <Icon name="trash" /><span>Clear</span></button>
   )
+  const exportButton = (
+    <button type="button" onClick={() => void props.onExportTranscript()} disabled={!props.canCopyTranscript}
+      aria-label="Export Markdown" title="Export Markdown"><Icon name="download" /><span>Export</span></button>
+  )
   const speakersButton = (
     <button type="button" onClick={props.onToggleSpeakers} disabled={props.speakersDisabled} aria-expanded={props.speakersOpen}
       aria-controls="console-speakers" aria-label={speakerLabel} title={speakerLabel}><Icon name="users" /><span>Speakers</span></button>
@@ -112,9 +116,9 @@ export function HeroStatusCard(props: HeroStatusCardProps) {
           <details className="overflow-menu" ref={menuRef}>
             <summary aria-label="More actions" title="More actions"><Icon name="more" /></summary>
             <div className="menu">
-              <button type="button" disabled={!props.canCopyTranscript} onClick={() => { closeMenu(); void props.onExportTranscript() }}>
+              {!props.transcriptToolbar && <button type="button" disabled={!props.canCopyTranscript} onClick={() => { closeMenu(); void props.onExportTranscript() }}>
                 <Icon name="download" />Export Markdown
-              </button>
+              </button>}
               <button type="button" onClick={() => { closeMenu(); props.onToggleDebug() }} aria-controls="console-debug" aria-pressed={props.debugVisible}>
                 <Icon name="terminal" />Debug log
               </button>
@@ -129,18 +133,19 @@ export function HeroStatusCard(props: HeroStatusCardProps) {
         </div>
       </header>
       {props.transcriptToolbar && <div className="console-toolbar">
-        <div className="toolbar-actions utility-actions">
-          {copyButton}
-          {clearButton}
-          {speakersButton}
-        </div>
-        <div className="toolbar-timer">{timer}</div>
         <label className="meeting-title-field">
           <span className="field-caption">Meeting title</span>
           <input type="text" value={props.meetingTitle} maxLength={120}
             placeholder="Add a meeting title" aria-label="Meeting title"
             onChange={(event) => props.onMeetingTitleChange(event.currentTarget.value)} />
         </label>
+        <div className="toolbar-timer">{timer}</div>
+        <div className="toolbar-actions utility-actions">
+          {copyButton}
+          {clearButton}
+          {speakersButton}
+          {exportButton}
+        </div>
       </div>}
     </>
   )

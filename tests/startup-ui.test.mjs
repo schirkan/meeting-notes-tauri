@@ -1675,7 +1675,6 @@ test('more than 500 unattributed finals stay distinct in the UI, clipboard and M
     await page.waitForFunction(() => !!window.lastCopiedSegments)
     assert.deepEqual(await page.evaluate(() => window.lastCopiedSegments.map(({ id }) => id)),
       Array.from({ length: 525 }, (_, index) => `long-${index}`))
-    await page.locator('.overflow-menu > summary').click()
     await page.getByRole('button', { name: 'Export Markdown', exact: true }).click()
     await page.waitForFunction(() => !!window.lastSavedMarkdown)
     const markdown = await page.evaluate(() => window.lastSavedMarkdown)
@@ -2084,7 +2083,6 @@ test('inline speaker editing has no reflow, cancels with Escape, and updates map
     await input.fill('Anita')
     await mapping.click()
     assert.equal(await mapping.inputValue(), 'Anita')
-    await page.locator('.overflow-menu > summary').click()
     await page.getByRole('button', { name: 'Export Markdown', exact: true }).click()
     await page.waitForFunction(() => window.lastSavedMarkdown?.includes('Anita'))
     assert.ok((await page.evaluate(() => window.lastSavedMarkdown)).includes('Speaker · Guest-1'))
@@ -2101,7 +2099,6 @@ test('a manual Markdown export shows its write error and can be retried', async 
   try {
     await emitSegments(page)
     const exportMarkdown = async () => {
-      await page.getByLabel('More actions', { exact: true }).click()
       await page.getByRole('button', { name: 'Export Markdown', exact: true }).click()
     }
     await exportMarkdown()
@@ -2473,7 +2470,16 @@ test('the transcript page adds a second toolbar with copy, clear, speakers, the 
     assert.equal(await toolbar.getByRole('button', { name: 'Copy transcript' }).count(), 1)
     assert.equal(await toolbar.getByRole('button', { name: 'Clear transcript' }).count(), 1)
     assert.equal(await toolbar.getByRole('button', { name: /Speaker mapping/ }).count(), 1)
+    assert.equal(await toolbar.getByRole('button', { name: 'Export Markdown' }).count(), 1)
     assert.equal(await page.locator('.console-header').getByRole('button', { name: 'Copy transcript' }).count(), 0)
+    // Reihenfolge: Titel links, Zeit in der Mitte, Buttons rechts.
+    const [titleBox, timerBox, actionsBox] = await Promise.all([
+      toolbar.locator('.meeting-title-field').boundingBox(),
+      toolbar.locator('.toolbar-timer').boundingBox(),
+      toolbar.locator('.utility-actions').boundingBox()
+    ])
+    assert.ok(titleBox.x + titleBox.width <= timerBox.x, 'the title comes first')
+    assert.ok(timerBox.x + timerBox.width <= actionsBox.x, 'the buttons come last')
     // Der Titel ist editierbar.
     const title = toolbar.getByLabel('Meeting title')
     await title.waitFor()
@@ -2512,7 +2518,7 @@ test('the start page warns about two audio sources in live mode only', async () 
   const both = await openApp({ configState: { exists: true, path: 'test-config', config: validConfig }, transcription: { mic: true, speaker: true } })
   try {
     await both.locator('.headset-hint').waitFor()
-    assert.equal(await both.locator('.headset-hint').innerText(), 'Only for headset setup. May cost extra!')
+    assert.equal(await both.locator('.headset-hint').innerText(), '(Only for headset setup. May cost extra!)')
   } finally { await both.close() }
 
   const single = await openApp({ configState: { exists: true, path: 'test-config', config: validConfig }, transcription: { mic: true, speaker: false } })

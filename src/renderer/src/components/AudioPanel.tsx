@@ -15,6 +15,12 @@ type AudioSourcesProps = {
 function AudioSources(props: AudioSourcesProps) {
   const { statusRunning, selectDevices, speakerLoopback, batch, settings, devices, setSettings } = props
   const sourceAction = batch ? 'Record' : 'Transcribe'
+  // Zwei Quellen bedeuten zwei Audio-Streams - das kostet mehr Azure-Stunden
+  // und ist nur mit einem Headset sinnvoll.
+  const bothSources = (!selectDevices || settings.transcription.mic)
+    && speakerLoopback
+    && settings.transcription.speaker
+  const showHeadsetHint = !batch && bothSources
 
   return (
     <>
@@ -55,7 +61,10 @@ function AudioSources(props: AudioSourcesProps) {
 
       <div className="audio-source-row full-field">
         <div className="audio-source-field">
-          <span className="field-caption"><Icon name="speaker" />Speaker Loopback</span>
+          <span className="field-caption">
+            <Icon name="speaker" />Speaker Loopback
+            {showHeadsetHint && <span className="headset-hint">(Only for headset setup. May cost extra!)</span>}
+          </span>
           <div className="audio-source-control" title={`Choose the Windows playback device whose audio to ${sourceAction.toLowerCase()}`}>
             <input
               type="checkbox"
@@ -95,17 +104,10 @@ function AudioSources(props: AudioSourcesProps) {
  * Audio section of the settings dialog: both capture sources in one place.
  */
 export function AudioPanel(props: AudioSourcesProps) {
-  const { batch, settings, selectDevices, speakerLoopback } = props
-  // Zwei Quellen bedeuten zwei Audio-Streams - das kostet mehr Azure-Stunden
-  // und ist nur mit einem Headset sinnvoll.
-  const bothSources = (!selectDevices || settings.transcription.mic)
-    && speakerLoopback
-    && settings.transcription.speaker
   return (
     <section className="panel settings">
       <div className="panel-header">
         <h2>Audio devices</h2>
-        {!batch && bothSources && <span className="meta headset-hint">Only for headset setup. May cost extra!</span>}
       </div>
 
       <div className="settings-block audio-settings-grid">

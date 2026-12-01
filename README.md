@@ -39,9 +39,9 @@ The transcript page has a second toolbar below the header: **Copy**, **Clear**
 and **Speakers**, the recording timer and an editable **Meeting title** field.
 The header keeps recording, settings and the overflow menu. On the start page
 the actions stay in the header and there is no second toolbar. If the
-microphone and the speaker loopback are both selected in live mode, the start
-page shows the hint **Only for headset setup. May cost extra!** - two audio
-streams mean two Azure audio streams.
+microphone and the speaker loopback are both selected in live mode, the
+**Speaker Loopback** label carries the hint **(Only for headset setup. May cost
+extra!)** - two audio streams mean two Azure audio streams.
 
 ### Record now, transcribe later
 
