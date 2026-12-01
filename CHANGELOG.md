@@ -12,6 +12,7 @@
 - The cost dialog states that Azure MAI Transcribe separates speakers for files, not for the live model. The file panel keeps speaker recognition and automatic language detection enabled for MAI, because MAI-Transcribe-2 supports both in the file API.
 
 ### Fixed
+- The header and the second toolbar stay pinned at the top of the transcript page, only the transcript list itself scrolls. In narrow windows the toolbar keeps its fixed height.
 - The start page no longer flickers when a setting changes. The controls stay enabled while the write runs, the new value is visible immediately, and the recording still waits for the pending write before it starts.
 
 ## v0.3.0 - 2026-11-30
