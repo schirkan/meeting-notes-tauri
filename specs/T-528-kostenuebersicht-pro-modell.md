@@ -97,6 +97,6 @@ im Live-Modell.
 - `npm run test:unit` - gruen (142 Tests, inklusive Cost-Dialog-Test und Test fuer die MAI-Dateifunktionen)
 - `npm run check:specs` - Spec-Konsistenz OK
 - GitHub-Actions-Lauf `46379200662` (30.11.2026, `e119bf9`) ist gruen: TypeScript, Rust, C#-Build und C#-Sidecar-Validierung.
-- Nachschlag vom 01.12.2026: `npm run typecheck`, `npm run lint` und `npm run test:unit` (142 Tests) gruen; GitHub-Actions-Lauf `46635959417` (01.12.2026, `6caea29`) ist gruen: TypeScript, Rust, C#-Build und C#-Sidecar-Validierung.
+- Nachschlag vom 01.12.2026: `npm run typecheck`, `npm run lint` und `npm run test:unit` (142 Tests) gruen; GitHub-Actions-Lauf `46635959417` (01.12.2026, `6caea29`) ist gruen: TypeScript, Rust, C#-Build und C#-Sidecar-Validierung. Nach der Add-on-Korrektur ist Lauf `46638920822` (`0801990`) ebenfalls gruen.
 - Preisquelle: Azure-Preisliste "Speech Model Prices", Region Sweden Central,
   Waehrung EUR, gelesen am 30.11.2026 (Preiskarten der Seite je Region).
