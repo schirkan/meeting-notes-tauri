@@ -55,6 +55,8 @@ internal static class BatchTranscription
                 EndOfStreamException => "The WAV file is incomplete.",
                 FileNotFoundException or DirectoryNotFoundException or UnauthorizedAccessException => "The WAV file could not be opened.",
                 OperationCanceledException => "Batch transcription timed out or was canceled.",
+                HttpRequestException http when ProxyRejected(http) =>
+                    "The proxy rejected the Azure Fast Transcription request (407). Check the proxy user and password.",
                 HttpRequestException => "Azure Fast Transcription could not be reached. Check proxy and TLS settings.",
                 JsonException => "Azure Fast Transcription returned an invalid response.",
                 _ => provider switch
@@ -66,6 +68,21 @@ internal static class BatchTranscription
             Logger.Error("BATCH_TRANSCRIPTION_FAILED", detail);
             return 1;
         }
+    }
+
+    /// <summary>
+    /// True when the proxy refused the request with an authentication challenge.
+    /// The messages of the HTTP stack never carry credentials.
+    /// </summary>
+    internal static bool ProxyRejected(Exception error)
+    {
+        for (var current = error; current is not null; current = current.InnerException)
+        {
+            if (current.Message.Contains("407", StringComparison.Ordinal)
+                || current.Message.Contains("Proxy Authentication Required", StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
     }
 
     internal static Uri AzureUri(string? endpoint, AzureSpeechModel model)
@@ -117,6 +134,9 @@ internal static class BatchTranscription
         catch (ArgumentException) { throw new BatchFailure("Select a supported Azure transcription model."); }
         try { proxy = ProxyOptions.Parse(args); }
         catch (ArgumentException) { throw new BatchFailure("Invalid proxy configuration: provide a hostname or IP address and port 1-65535."); }
+        // The proxy is part of the transport decision; log it without credentials.
+        if (proxy is not null)
+            Logger.Info("azure", "batch_proxy", $"Azure Fast Transcription uses the proxy {proxy.Host}:{proxy.Port}.");
         var uri = AzureUri(args.GetValueOrDefault("--speech-endpoint"), model);
         var key = Environment.GetEnvironmentVariable("MEETING_NOTES_SPEECH_KEY");
         if (string.IsNullOrWhiteSpace(key)) throw new BatchFailure("Configure the Azure Speech subscription key.");
@@ -126,15 +146,25 @@ internal static class BatchTranscription
         var definition = AzureDefinition(model, language, Flag(args, "--auto-language-detection"), Flag(args, "--diarization-speaker"));
         // Never forward the key (or resend the recording) to a redirect destination.
         // Match the existing native Speech SDK: direct transport unless a proxy was configured.
-        using var handler = new HttpClientHandler { AllowAutoRedirect = false, UseProxy = proxy is not null };
+        using var handler = CreateHandler(proxy);
+        using var client = new HttpClient(handler) { Timeout = TimeSpan.FromMinutes(15) };
+        return await PostAzureAsync(client, uri, audio, definition, key);
+    }
+
+    /// <summary>
+    /// Builds the transport for the Fast Transcription request. A configured proxy
+    /// carries every request; without one the transport stays direct.
+    /// </summary>
+    internal static HttpClientHandler CreateHandler(AzureProxyConfig? proxy)
+    {
+        var handler = new HttpClientHandler { AllowAutoRedirect = false, UseProxy = proxy is not null };
         if (proxy is not null)
         {
             handler.Proxy = new WebProxy(new UriBuilder("http", proxy.Host, proxy.Port).Uri);
             if (!string.IsNullOrEmpty(proxy.Username) || !string.IsNullOrEmpty(proxy.Password))
-                handler.Proxy.Credentials = new NetworkCredential(proxy.Username, proxy.Password);
+                handler.Proxy.Credentials = new NetworkCredential(proxy.Username ?? string.Empty, proxy.Password ?? string.Empty);
         }
-        using var client = new HttpClient(handler) { Timeout = TimeSpan.FromMinutes(15) };
-        return await PostAzureAsync(client, uri, audio, definition, key);
+        return handler;
     }
 
     internal static async Task<Segment[]> PostAzureAsync(HttpClient client, Uri uri, Stream audio, string definition, string key)

@@ -1306,7 +1306,24 @@ pub async fn test_azure_connectivity(
     let config: AzureConfig = serde_json::from_value(value.clone()).map_err(|_| {
         "Invalid Azure configuration. Check the model, region, speech key, endpoint and proxy."
     })?;
-    config.check_connection_fields()?;
+    // Fuer Dateien zaehlt der Ressourcen-Endpunkt, nicht der Live-Endpunkt
+    // (T-533).
+    let batch = value.get("mode").and_then(|v| v.as_str()) == Some("batch");
+    let resource_endpoint = config
+        .batch_endpoint
+        .clone()
+        .filter(|endpoint| !endpoint.trim().is_empty())
+        .unwrap_or_else(|| config.endpoint.clone());
+    if batch {
+        if config.region.trim().is_empty() || config.speech_key.trim().is_empty() {
+            return Err("Enter the Azure region and speech key.".into());
+        }
+        if resource_endpoint.trim().is_empty() {
+            return Err("Enter the Azure resource endpoint for file transcription.".into());
+        }
+    } else {
+        config.check_connection_fields()?;
+    }
     if let Some(proxy) = config.proxy.as_ref() {
         connectivity::configured_proxy(proxy)?;
     }
@@ -1347,7 +1364,16 @@ pub async fn test_azure_connectivity(
     let start = std::time::Instant::now();
     let (mut result, speech) = tokio::join!(
         async {
-            if config.model == settings::AzureSpeechModel::Standard {
+            if batch {
+                // Die Dateitranskription spricht den Fast-Transcription-
+                // Endpunkt des Ressourcen-Endpunkts an (T-533).
+                connectivity::diagnose_resource(
+                    &resource_endpoint,
+                    &config.speech_key,
+                    config.proxy.as_ref(),
+                )
+                .await
+            } else if config.model == settings::AzureSpeechModel::Standard {
                 connectivity::diagnose(
                     &config.endpoint,
                     &config.speech_key,
@@ -1366,14 +1392,30 @@ pub async fn test_azure_connectivity(
                 }
             }
         },
-        sidecar::diagnose_speech(
-            &app,
-            &config,
-            &language,
-            &audio,
-            diarization,
-            auto_language_detection
-        ),
+        async {
+            if batch {
+                // Ohne Speech SDK: fuer Dateien wird die REST-Schnittstelle
+                // angesprochen (T-533).
+                Ok(sidecar::SpeechConnectivityResult {
+                    reachable: true,
+                    steps: vec![connectivity::Step {
+                        step: "speech-wss".into(),
+                        status: connectivity::StepStatus::Ok,
+                        detail: "File transcription uses the Fast Transcription REST endpoint; no Speech SDK session is opened.".into(),
+                    }],
+                })
+            } else {
+                sidecar::diagnose_speech(
+                    &app,
+                    &config,
+                    &language,
+                    &audio,
+                    diarization,
+                    auto_language_detection,
+                )
+                .await
+            }
+        },
     );
     match speech {
         Ok(speech) => {

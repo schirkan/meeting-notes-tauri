@@ -118,6 +118,7 @@ if (args.Contains("--loopback-hardware"))
     return;
 }
 MeetingDetectionValidation.Run(Check);
+await BatchProxyValidation.RunAsync(Check);
 WindowTitleValidation.Run(Check);
 DiarizationValidation.Run(Check);
 TranscriptionValidation.Run(Check);

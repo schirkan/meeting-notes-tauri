@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
+import type { TimeFormat } from '@shared/config-contract'
+import { formatClockTime } from '@shared/time-format'
 import type { TranscriptSegment } from '@shared/transcript-contract'
 import { formatTranscriptSource, getSpeakerClassForIdentity, getSpeakerIdentity, hasIdentifiedSpeaker } from '../speaker-utils'
 import { Icon } from './Icon'
@@ -13,10 +15,12 @@ type TranscriptPanelProps = {
   onFollow: () => void
   /** T-531: Ohne Sprechererkennung und mit einer Quelle bleibt das Label weg. */
   showSpeakerLabels: boolean
+  /** T-532: Clock format of the timestamps. */
+  timeFormat: TimeFormat
 }
 
-function TranscriptRow({ segment, getSpeakerLabel, speakerAliases, setSpeakerAliases, showSpeakerLabels }: Pick<TranscriptPanelProps,
-  'getSpeakerLabel' | 'speakerAliases' | 'setSpeakerAliases' | 'showSpeakerLabels'> & { segment: TranscriptSegment }) {
+function TranscriptRow({ segment, getSpeakerLabel, speakerAliases, setSpeakerAliases, showSpeakerLabels, timeFormat }: Pick<TranscriptPanelProps,
+  'getSpeakerLabel' | 'speakerAliases' | 'setSpeakerAliases' | 'showSpeakerLabels' | 'timeFormat'> & { segment: TranscriptSegment }) {
   const identity = getSpeakerIdentity(segment)
   const identified = hasIdentifiedSpeaker(segment)
   const label = identified ? getSpeakerLabel(identity) : formatTranscriptSource(segment.source)
@@ -51,7 +55,7 @@ function TranscriptRow({ segment, getSpeakerLabel, speakerAliases, setSpeakerAli
               if (event.key === 'Enter') { event.preventDefault(); finish() }
             }} />}
         </div> : label && <div className="speaker-editor speaker-tone"><span className="speaker-badge">{label}</span></div>)}
-        <span className="segment-meta">{new Date(segment.timestampIso).toLocaleTimeString('en-US')}{segment.language && ` | ${segment.language}`}</span>
+        <span className="segment-meta">{formatClockTime(segment.timestampIso, timeFormat)}{segment.language && ` | ${segment.language}`}</span>
       </div>
       <div className="segment-text">{segment.text}</div>
     </li>

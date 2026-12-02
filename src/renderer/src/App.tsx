@@ -128,7 +128,17 @@ export function App() {
   // made the whole page flicker, so only a running batch action blocks them.
   const controlsDisabled = batchBusy
   const startDisabled = isLoadingInitialData || !isConfigReady || controlsDisabled || settingsSaveFailed
-  const showConnectionTest = draftFeatures.mode === 'live' && draftModel !== 'unsupported'
+  // Der Verbindungstest ist auch im Dateimodus sichtbar: dort prueft er den
+  // Fast-Transcription-Endpunkt (T-533).
+  const showConnectionTest = draftModel !== 'unsupported'
+  const connectionTestKind = draftFeatures.mode === 'batch'
+    ? (draftModel === 'windows-sapi' ? 'native' : 'azure')
+    : draftFeatures.test
+  const connectionFieldsMissing = draftFeatures.mode === 'batch'
+    ? configDraft.region.trim().length === 0
+      || configDraft.speechKey.trim().length === 0
+      || (configDraft.batchEndpoint.trim() || configDraft.endpoint.trim()).length === 0
+    : !hasAzureConnectionFields(configDraft)
   const audioPanel = <AudioPanel statusRunning={batchBusy} batch={batch} settings={settings} devices={devices} setSettings={setIdleSettings}
     selectDevices={savedFeatures.selectDevices} speakerLoopback={savedFeatures.speakerLoopback} />
 
@@ -225,6 +235,7 @@ export function App() {
             following={autoScrollEnabled}
             onFollow={onFollowTranscript}
             showSpeakerLabels={showSpeakerLabels}
+            timeFormat={settings.timeFormat}
           />
           <aside className="console-inspector" id="console-speakers" hidden={!showSpeakers} aria-labelledby="console-speakers-title">
             <SpeakerMappingPanel
@@ -268,9 +279,9 @@ export function App() {
                 className="secondary-button"
                 type="button"
                 onClick={() => void onTestConnectivity()}
-                disabled={busy || isTestingConnectivity || isSavingSettings || isChoosingDirectory || (draftFeatures.azure && !hasAzureConnectionFields(configDraft))}
+                disabled={busy || isTestingConnectivity || isSavingSettings || isChoosingDirectory || (draftFeatures.azure && connectionFieldsMissing)}
               >
-                {isTestingConnectivity ? 'Testing …' : draftFeatures.azure ? 'Test connection' : 'Check model availability'}
+                {isTestingConnectivity ? 'Testing …' : connectionTestKind === 'azure' ? 'Test connection' : 'Check model availability'}
               </button>}
               {showConnectionTest && connectivityFromSettings && (connectivityResult || isTestingConnectivity) && (
                 <button className="secondary-button" type="button" onClick={onOpenConnectivityDialog}>

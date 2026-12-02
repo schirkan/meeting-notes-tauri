@@ -133,7 +133,6 @@ export function HeroStatusCard(props: HeroStatusCardProps) {
       </header>
       {props.transcriptToolbar && <div className="console-toolbar">
         <label className="meeting-title-field">
-          <span className="field-caption">Meeting title</span>
           <input type="text" value={props.meetingTitle} maxLength={120}
             placeholder="Add a meeting title" aria-label="Meeting title"
             onChange={(event) => props.onMeetingTitleChange(event.currentTarget.value)} />

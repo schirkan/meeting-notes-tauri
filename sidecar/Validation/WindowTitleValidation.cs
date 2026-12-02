@@ -30,6 +30,20 @@ internal static class WindowTitleValidation
         check(WindowTitleResolver.Sanitize("Retro Teams") == "Retro",
             "Teams suffix is removed without a separator");
 
+        // The join prompt in front of the meeting name is not part of the title.
+        check(WindowTitleResolver.Sanitize("Besprechung beitreten | Sprint Review") == "Sprint Review",
+            "The German join prefix is removed with its separator");
+        check(WindowTitleResolver.Sanitize("Besprechung beitreten|Sprint Review") == "Sprint Review",
+            "The join prefix is removed without a separator");
+        check(WindowTitleResolver.Sanitize("Join meeting | Sprint Review") == "Sprint Review",
+            "The English join prefix is removed with its separator");
+        check(WindowTitleResolver.Sanitize("Besprechung beitreten | Sprint Review - Microsoft Teams") == "Sprint Review",
+            "The join prefix is removed before the app suffix");
+        check(WindowTitleResolver.Sanitize("Besprechung beitreten") is null,
+            "A join prompt without a meeting name stays missing");
+        check(WindowTitleResolver.Sanitize("Besprechung beitreten | ") is null,
+            "A join prompt with an empty meeting name stays missing");
+
         // A generic window name is no meeting title.
         foreach (var generic in new[]
         {

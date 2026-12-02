@@ -29,6 +29,14 @@ internal static class WindowTitleResolver
         "Discord", "Slack", "Skype", "Teams", "Webex", "Zoom"
     };
 
+    // Prefixes that a meeting app puts in front of the meeting name while the
+    // meeting is being joined. They disappear once the meeting window shows the
+    // final title, but the first window still carries them (T-533).
+    private static readonly string[] AppPrefixes =
+    {
+        "Besprechung beitreten", "Join meeting"
+    };
+
     // Generic window names carry no meeting name and are dropped.
     private static readonly HashSet<string> GenericTitles = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -97,6 +105,7 @@ internal static class WindowTitleResolver
     {
         if (string.IsNullOrEmpty(rawTitle)) return null;
         var text = RemoveControlCharacters(rawTitle);
+        text = StripAppPrefix(text);
         text = StripAppSuffix(text);
         text = CollapseWhitespace(text);
         text = TrimSeparators(text);
@@ -146,6 +155,18 @@ internal static class WindowTitleResolver
             if (!char.IsControl(character)) builder.Append(character);
         }
         return builder.ToString();
+    }
+
+    private static string StripAppPrefix(string value)
+    {
+        foreach (var prefix in AppPrefixes)
+        {
+            if (!value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+            // The separator behind the prefix belongs to the prefix and is
+            // trimmed with the other separators.
+            return value[prefix.Length..];
+        }
+        return value;
     }
 
     private static string StripAppSuffix(string value)

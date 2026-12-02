@@ -32,6 +32,21 @@ export function SettingsPanel(props: SettingsPanelProps) {
       {statusRunning && <div className="settings-inline-hint">Stop the transcription to save settings.</div>}
 
       <div className="settings-block">
+          <label title="Clock format of the timestamps in the transcript">
+            Time format
+            <select
+              aria-label="Time format"
+              value={settings.timeFormat}
+              disabled={statusRunning}
+              onChange={(event) => {
+                const timeFormat = event.currentTarget.value === '24h' ? '24h' : '12h'
+                setSettings((prev) => ({ ...prev, timeFormat }))
+              }}
+            >
+              <option value="12h">12-hour (AM/PM)</option>
+              <option value="24h">24-hour</option>
+            </select>
+          </label>
           <label className="checkbox-field" title="Keep the app running in the system tray when you close the window">
             <input
               type="checkbox"

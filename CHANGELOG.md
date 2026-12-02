@@ -2,11 +2,19 @@
 
 ## Unreleased
 
+### Added
+- **Time format** under **Settings > General**: the transcript clock switches between 12 hours (AM/PM) and 24 hours. The setting is stored with the other user settings and survives a restart.
+- The export file name now follows `<yyyy-MM-dd> <hhmmss> <meeting title>.md`. The title is cleaned for Windows (no forbidden characters, no reserved device names such as CON, at most 60 characters), and the same name is proposed in the save dialog of the **Export** button.
+- **Test connection** is now also available in the file mode. It checks the Fast Transcription endpoint of the Speech resource - the same way the file transcription reaches Azure - and reports DNS, TCP, TLS and HTTP status per step.
+
 ### Changed
 - The start page header is now quiet: Copy, Export, Clear, Speakers and the running time live only in the second toolbar on the transcript page, and the export is no longer in the **...** menu. The header keeps recording controls, settings and the overflow menu.
+- The meeting title field in the transcript toolbar is twice as wide and no longer has a visible label on the left; the screen reader label **Meeting title** stays.
 
 ### Fixed
 - The meeting title field is lower (24 px instead of 28 px) and no longer shows the lilac focus frame.
+- The Teams join prompt ("Besprechung beitreten |", English "Join meeting |") is removed from the detected meeting title, so the meeting name stands alone.
+- The file transcription now uses the configured proxy (CONNECT with the proxy credentials) and reports a rejected proxy (407) as such instead of the generic "could not be reached" message. The debug log names the proxy host and port without credentials.
 
 ## v0.3.1 - 2026-12-01
 

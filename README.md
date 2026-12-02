@@ -18,9 +18,9 @@ This README describes **v0.3.1**: the redesigned home page, local WAV recording,
 - **Independent audio sources:** Choose a microphone, speaker playback (loopback), or both.
 - **Speaker mapping:** With models that support speaker recognition, enable it for all active sources and replace speaker labels with names. Without speaker recognition and with only one active audio source, the transcript hides the speaker label and the **Speakers** button is disabled - every row would show the same source name.
 - **Pause and resume:** Supported live models can pause and continue within the same session.
-- **Markdown export:** Save or copy finalized transcripts with timestamps, speakers, and session metadata.
+- **Markdown export:** Save or copy finalized transcripts with timestamps, speakers, and session metadata. The export file is named `<yyyy-MM-dd> <hhmmss> <meeting title>.md`; the title is cleaned for Windows (no forbidden characters, no reserved device names, at most 60 characters), and the same name is proposed in the save dialog.
 - **Portable app:** Extract the complete folder and run it without an installer. The .NET runtime ships with the app.
-- **Connection diagnostics:** Test Azure connectivity and an optional corporate proxy from the settings dialog.
+- **Connection diagnostics:** Test Azure connectivity and an optional corporate proxy from the settings dialog. **Test connection** is also available in the file mode: it then checks the Fast Transcription endpoint of your Speech resource - the same way the file transcription reaches Azure.
 - **Application information and diagnostics:** **About** in the three-dot menu shows the app icon, repository, author and MIT license. **Dev-Tools (F12)** toggles developer tools, as does F12. Webpage right-click menus are suppressed except in text fields and editable content; native window and tray menus are unaffected.
 - **System tray:** The tray icon turns **red while transcribing**, **yellow while paused**, and returns to its original color after stopping or a sidecar crash. Right-click it for **Show** or **Quit**. **Show** and a left double-click restore and focus the main window. **Hide from taskbar** under **General** is on by default and takes effect after saving. If the system tray cannot be initialized, the window stays on the taskbar. With **Minimize to system tray on close** enabled, closing the window keeps the app, transcription, and meeting detection running. With it disabled, closing the window quits the app even when **Hide from taskbar** is on. Closing to quit or choosing **Quit** from the tray asks for confirmation while transcription is running or paused. **Cancel** leaves the session open. Confirming **Quit** stops transcription, collects the final segments, and saves them as Markdown in the configured folder before exiting, even if **Save transcript automatically** is off. No file is written if there are no final segments. If stopping or saving fails, the app stays open. After a stop failure, choose **Quit** again to save the final text collected so far; results not received from Azure cannot be recovered. You can also export manually, and write failures are shown in the app.
 - **Cost per model:** The start page links **Cost per model**, a small dialog with the Azure list prices per audio hour for every model, region Sweden Central, as of 30.11.2026, plus the extras of each model and a link to the official price list.
@@ -31,9 +31,13 @@ This README describes **v0.3.1**: the redesigned home page, local WAV recording,
 When a meeting is detected, the app reads the window title of the meeting
 window (Teams, Zoom, ...) and uses it as the meeting name. The title appears
 in the transcript toolbar, in the Markdown frontmatter and in the export file
-name. It is optional: a missing or generic window title keeps the previous
-fallback, and the protocol version stays 2.0.0. Only the title line of the
-window is read - no calendar, no cloud, no extra permission.
+name. The join prompt of Teams ("Besprechung beitreten |") is removed, so the
+meeting name stands alone. It is optional: a missing or generic window title
+keeps the previous fallback, and the protocol version stays 2.0.0. Only the
+title line of the window is read - no calendar, no cloud, no extra permission.
+The title field in the transcript toolbar is wide and has no visible label;
+**Time format** under **Settings > General** switches the transcript clock
+between 12 hours (AM/PM) and 24 hours.
 
 The transcript page has a second toolbar below the header: the editable
 **Meeting title** on the left, the recording timer in the middle and the
@@ -152,7 +156,7 @@ For MAI, **Test connection** checks the regional Speech/WSS connection, not the 
 
 ### Transcribe a conversation
 
-1. Under **Record a meeting**, select the audio devices, then choose **Transcribe live** and configure the model and language, or choose **Record for later** for local WAV capture. Changes save immediately. In Settings, **General** contains window preferences and **Transcription** contains automatic start/stop and export. **Test connection** is in the footer for the saved live model when the required Azure fields are filled in. **Save transcript automatically** enables automatic Markdown export; the adjacent path and folder icon select its destination.
+1. Under **Record a meeting**, select the audio devices, then choose **Transcribe live** and configure the model and language, or choose **Record for later** for local WAV capture. Changes save immediately. In Settings, **General** contains window preferences and **Transcription** contains automatic start/stop and export. **Test connection** is in the footer for the saved model when the required Azure fields are filled in; in the file mode it checks the Fast Transcription endpoint of your Speech resource. **Save transcript automatically** enables automatic Markdown export; the adjacent path and folder icon select its destination.
 2. Use the checkboxes next to the device selectors to enable microphone audio, speaker playback, or both. At least one source stays enabled.
 3. Enable **Speaker recognition** under **Transcription model** if needed. In live mode this applies to all active sources with the Standard model.
 4. Click **Start**. The live transcript appears in the main area.
@@ -165,7 +169,7 @@ transcript, or click **Speakers** to open the mapping overview.
 ### Save your notes
 
 - **Copy** copies the finalized transcript to the clipboard as Markdown.
-- **Export Markdown** in the three-dot menu saves it to a file.
+- **Export Markdown** in the transcript toolbar opens a native save dialog; the proposed name is `<yyyy-MM-dd> <hhmmss> <meeting title>.md`.
 - Automatic export when transcription ends is enabled by default. Disable it or change the output folder under **Transcription**, then click **Save**.
 - Use **Choose folder** to choose an export folder with the native folder picker, or enter a path manually.
 
@@ -320,8 +324,8 @@ git tag v0.1.3
 git push origin v0.1.3
 ```
 
-The CI runs the C# sidecar validation as well: 786 assertions against the
-sources and 799 against the published, trimmed single-file binary. Only the
+The CI runs the C# sidecar validation as well: 799 assertions against the
+sources and 812 against the published, trimmed single-file binary. Only the
 microphone-session probes need real audio hardware; they are skipped when the
 machine has no capture device, so the run stays meaningful on a build runner.
 Details in [T-527](./specs/T-527-sidecar-testabdeckung-und-ci.md) and

@@ -52,7 +52,13 @@ pub struct ConnectivityResult {
     pub steps: Vec<Step>,
 }
 
-fn probe_url_from_endpoint(endpoint: &str, language: &str) -> Result<url::Url, String> {
+/// Path of the live recognition endpoint.
+const LIVE_PROBE_PATH: &str = "/speech/recognition/interactive/cognitiveservices/v1";
+/// Path of the Fast Transcription endpoint that the file transcription uses
+/// (T-533).
+const BATCH_PROBE_PATH: &str = "/speechtotext/transcriptions:transcribe";
+
+fn probe_url(endpoint: &str, path: &str, query: Option<(&str, &str)>) -> Result<url::Url, String> {
     let endpoint = endpoint.trim();
     let normalized = if endpoint.contains("://") {
         endpoint.to_string()
@@ -69,11 +75,27 @@ fn probe_url_from_endpoint(endpoint: &str, language: &str) -> Result<url::Url, S
     }
     url.set_scheme("https")
         .map_err(|_| "Invalid endpoint".to_string())?;
-    url.set_path("/speech/recognition/interactive/cognitiveservices/v1");
+    url.set_path(path);
     url.set_query(None);
     url.set_fragment(None);
-    url.query_pairs_mut().append_pair("language", language);
+    if let Some((key, value)) = query {
+        url.query_pairs_mut().append_pair(key, value);
+    }
     Ok(url)
+}
+
+fn probe_url_from_endpoint(endpoint: &str, language: &str) -> Result<url::Url, String> {
+    probe_url(endpoint, LIVE_PROBE_PATH, Some(("language", language)))
+}
+
+/// Probe URL of the Fast Transcription endpoint. The file transcription posts
+/// to this path, so the diagnostic shows the same host and path (T-533).
+fn probe_url_from_resource(endpoint: &str) -> Result<url::Url, String> {
+    probe_url(
+        endpoint,
+        BATCH_PROBE_PATH,
+        Some(("api-version", "2025-10-15")),
+    )
 }
 
 pub fn configured_proxy(proxy: &AzureProxyConfig) -> Result<reqwest::Proxy, String> {
@@ -188,27 +210,49 @@ pub async fn diagnose(
     language: &str,
     proxy: Option<&AzureProxyConfig>,
 ) -> ConnectivityResult {
+    match probe_url_from_endpoint(endpoint, language) {
+        Ok(url) => diagnose_url(url, subscription_key, proxy).await,
+        Err(error) => failed_probe(error),
+    }
+}
+
+/// Probe of the Fast Transcription endpoint that the file transcription uses
+/// (T-533).
+pub async fn diagnose_resource(
+    endpoint: &str,
+    subscription_key: &str,
+    proxy: Option<&AzureProxyConfig>,
+) -> ConnectivityResult {
+    match probe_url_from_resource(endpoint) {
+        Ok(url) => diagnose_url(url, subscription_key, proxy).await,
+        Err(error) => failed_probe(error),
+    }
+}
+
+fn failed_probe(error: String) -> ConnectivityResult {
+    ConnectivityResult {
+        probe_url: String::new(),
+        reachable: false,
+        https_reachable: Some(false),
+        speech_reachable: false,
+        http_status: None,
+        http_status_text: None,
+        latency_ms: 0,
+        error: Some(error.clone()),
+        steps: vec![Step {
+            step: "config".into(),
+            status: StepStatus::Error,
+            detail: error,
+        }],
+    }
+}
+
+async fn diagnose_url(
+    parsed_url: url::Url,
+    subscription_key: &str,
+    proxy: Option<&AzureProxyConfig>,
+) -> ConnectivityResult {
     let mut steps = Vec::new();
-    let parsed_url = match probe_url_from_endpoint(endpoint, language) {
-        Ok(url) => url,
-        Err(error) => {
-            return ConnectivityResult {
-                probe_url: String::new(),
-                reachable: false,
-                https_reachable: Some(false),
-                speech_reachable: false,
-                http_status: None,
-                http_status_text: None,
-                latency_ms: 0,
-                error: Some(error.clone()),
-                steps: vec![Step {
-                    step: "config".into(),
-                    status: StepStatus::Error,
-                    detail: error,
-                }],
-            }
-        }
-    };
     let endpoint_host = parsed_url.host_str().unwrap_or_default();
     let host = proxy
         .map(|p| p.host.trim().trim_matches(['[', ']']))

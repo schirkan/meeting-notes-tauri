@@ -39,11 +39,29 @@ async function compileAndImport() {
   const utils = await import(toUrl(utilsPath).href)
   const speakers = await import(toUrl(join(tmp, 'renderer', 'src', 'speaker-utils.js')).href)
   const markdown = await import(toUrl(join(tmp, 'shared', 'transcript-markdown.js')).href)
+  const timeFormat = await import(toUrl(join(tmp, 'shared', 'time-format.js')).href)
   rmSync(tmp, { recursive: true, force: true })
-  return { contract, utils, speakers, markdown }
+  return { contract, utils, speakers, markdown, timeFormat }
 }
 
-const { contract, utils, speakers, markdown } = await compileAndImport()
+const { contract, utils, speakers, markdown, timeFormat } = await compileAndImport()
+
+test('the time format defaults to the 12-hour clock and keeps an explicit 24-hour clock', () => {
+  assert.equal(contract.DEFAULT_USER_SETTINGS.timeFormat, '12h')
+  for (const input of [null, undefined, {}, { timeFormat: null }, { timeFormat: 'hour' }]) {
+    assert.equal(contract.normalizeUserSettings(input).timeFormat, '12h')
+  }
+  assert.equal(contract.normalizeUserSettings({ timeFormat: '24h' }).timeFormat, '24h')
+  assert.equal(contract.normalizeUserSettings({ timeFormat: '12h' }).timeFormat, '12h')
+})
+
+test('the clock switches between the 12-hour and the 24-hour display', () => {
+  // Lokale Zeit, damit der Test unabhaengig von der Zeitzone des Rechners ist.
+  const stamp = new Date(2026, 11, 2, 15, 4, 5).toISOString()
+  assert.equal(timeFormat.formatClockTime(stamp, '12h'), '03:04:05 PM')
+  assert.equal(timeFormat.formatClockTime(stamp, '24h'), '15:04:05')
+  assert.equal(timeFormat.formatClockTime('kein-datum', '24h'), '')
+})
 
 test('transcription mode defaults to live, preserves batch, and does not mistake unknown modes for live', () => {
   const normalize = (mode) => contract.normalizeUserSettings({ transcription: { provider: 'windows-sapi', mode } }).transcription

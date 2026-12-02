@@ -10,6 +10,9 @@ export type RecognitionProvider = 'windows-sapi' | 'web-speech' | 'unsupported'
 export type SpeechModel = Exclude<RecognitionProvider, 'unsupported'> | AzureSpeechModel
 export type TranscriptionMode = 'live' | 'batch'
 
+/** Clock format of the transcript timestamps (T-532). */
+export type TimeFormat = '12h' | '24h'
+
 export interface AzureConfig {
   model?: AzureSpeechModel
   endpoint: string
@@ -73,6 +76,8 @@ export interface UserSettings {
   transcription: TranscriptionSettings
   autoLanguageDetection: boolean
   diarization: boolean
+  /** Clock format of the transcript timestamps (T-532). */
+  timeFormat: TimeFormat
   devices: {
     micId: string | null
     speakerLoopbackId: string | null
@@ -114,6 +119,7 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   transcription: { mic: true, speaker: true, audioMode: 'dual-mono' },
   autoLanguageDetection: true,
   diarization: true,
+  timeFormat: '12h',
   devices: {
     micId: null,
     speakerLoopbackId: null
@@ -169,6 +175,7 @@ export function normalizeUserSettings(input: UserSettingsInput | null | undefine
     autoLanguageDetection: input?.autoLanguageDetection !== false,
     diarization: typeof input?.diarization === 'boolean' ? input.diarization
       : input?.diarization?.mic !== false || input?.diarization?.speaker !== false,
+    timeFormat: input?.timeFormat === '24h' ? '24h' : '12h',
     devices: {
       micId: input?.devices?.micId ?? DEFAULT_USER_SETTINGS.devices.micId,
       speakerLoopbackId: input?.devices?.speakerLoopbackId ?? DEFAULT_USER_SETTINGS.devices.speakerLoopbackId

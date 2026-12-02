@@ -3,6 +3,7 @@ import { DEFAULT_USER_SETTINGS, fileTranscriptionDefaults, isAzureSpeechModel, n
 import { BATCH_MODELS, meetingSpeechFeatures } from '@shared/speech-models'
 import type { BatchAudioSource } from '@shared/transcript-contract'
 import { buildTranscriptMarkdown } from '@shared/transcript-markdown'
+import { formatClockTime } from '@shared/time-format'
 import {
   formatSpeakerIdentity,
   formatTranscriptSource,
@@ -526,12 +527,9 @@ export function useAppState(aboutOpen: boolean) {
     const startedAt = status.startedAt ?? sessionStartedAt
     if (!startedAt) return '---'
 
-    return new Date(startedAt).toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit'
-    })
-  }, [sessionStartedAt, status.startedAt])
+    // T-532: Die Uhr folgt dem eingestellten Zeitformat.
+    return formatClockTime(startedAt, settings.timeFormat)
+  }, [sessionStartedAt, settings.timeFormat, status.startedAt])
 
   // Pausen zaehlen nicht als Aufnahmezeit (T-507): waehrend der Pause
   // wird kein Audio aufgenommen.
@@ -994,8 +992,12 @@ export function useAppState(aboutOpen: boolean) {
   const returnToSettingsRef = useRef(true)
 
   const onTestConnectivity = async (fileModel?: 'windows-sapi') => {
-    if (isTestingConnectivity || isStarting || status.running || batchPendingRef.current || (!fileModel && (draftModel === 'unsupported' || draftFeatures.mode === 'batch'))) return
-    const kind = fileModel ? 'native' : draftFeatures.test
+    if (isTestingConnectivity || isStarting || status.running || batchPendingRef.current || draftModel === 'unsupported') return
+    // Im Dateimodus prueft der Azure-Test den Fast-Transcription-Endpunkt
+    // (T-533); Windows SAPI bleibt ein nativer Test.
+    const kind = fileModel ? 'native' : draftFeatures.mode === 'batch'
+      ? (draftModel === 'windows-sapi' ? 'native' : 'azure')
+      : draftFeatures.test
     const model = fileModel ?? draftModel
     returnToSettingsRef.current = !fileModel
     setSettingsDialogOpen(false)
@@ -1023,6 +1025,7 @@ export function useAppState(aboutOpen: boolean) {
         : {
         ...draftToConfig(configDraft),
         language: dialogSettings.language,
+        mode: draftFeatures.mode,
         autoLanguageDetection: dialogSettings.autoLanguageDetection,
         transcription: !draftFeatures.stereo
           ? { ...dialogSettings.transcription, audioMode: 'dual-mono' as const }

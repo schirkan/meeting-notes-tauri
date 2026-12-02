@@ -133,6 +133,7 @@ async function openApp(options) {
           devices: {},
           transcription: input.transcription,
           diarization: input.diarization,
+          timeFormat: input.timeFormat,
           transcript: input.transcript,
           autoStart: input.autoStart,
           window: input.windowSettings
@@ -635,7 +636,7 @@ test('settings shows all sections without navigation and preserves two-column la
     await footer.getByRole('button', { name: 'Test connection', exact: true }).click()
     await page.getByRole('dialog', { name: 'Connection test', exact: true }).locator('tbody tr').waitFor()
     assert.deepEqual(await page.evaluate(() => window.lastConnectivityPayload), {
-      ...validConfig, proxy: proxyConfig, language: 'de-DE',
+      ...validConfig, proxy: proxyConfig, language: 'de-DE', mode: 'live',
       transcription: { mic: true, speaker: true, audioMode: 'dual-mono' },
       autoLanguageDetection: true,
       diarization: true
@@ -889,7 +890,8 @@ test('Meeting mode controls automatic recording, and clean stop prefills both WA
     assert.equal(await dialog.getByLabel('Transcription model').count(), 0)
     assert.equal(await dialog.getByLabel('Audio stream mode').count(), 0)
     assert.equal(await dialog.getByLabel('Enable interim results').count(), 0)
-    assert.equal(await dialog.getByRole('button', { name: /test.*connection|check model availability/i }).count(), 0)
+    // Der Verbindungstest ist auch im Dateimodus sichtbar (T-533).
+    assert.equal(await dialog.getByRole('button', { name: /test.*connection|check model availability/i }).count(), 1)
     await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click()
     await dialog.waitFor({ state: 'hidden' })
     assert.equal(await left.getByLabel('Transcription model').isVisible(), false)
@@ -2646,6 +2648,61 @@ test('a detected meeting fills the meeting title and the copy uses it', async ()
     await page.locator('.console-toolbar').getByRole('button', { name: 'Copy transcript' }).click()
     await page.waitForFunction(() => window.lastCopiedTitle !== undefined)
     assert.equal(await page.evaluate(() => window.lastCopiedTitle), 'Sprint Review')
+  } finally { await page.close() }
+})
+
+test('the connection test is also available in the file mode and checks the resource endpoint', async () => {
+  const page = await openApp({
+    configState: { exists: true, path: 'test-config', config: validConfig },
+    transcription: { mic: true, speaker: true, mode: 'batch' }
+  })
+  try {
+    await page.getByRole('button', { name: 'Open settings dialog' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Settings', exact: true })
+    const button = dialog.getByRole('button', { name: 'Test connection', exact: true })
+    assert.equal(await button.count(), 1)
+    assert.equal(await button.isDisabled(), false)
+    await button.click()
+    await page.waitForFunction(() => window.lastConnectivityPayload !== undefined)
+    const payload = await page.evaluate(() => window.lastConnectivityPayload)
+    assert.equal(payload.mode, 'batch')
+  } finally { await page.close() }
+})
+
+test('the meeting title field has no visible label and is twice as wide', async () => {
+  const page = await openApp({ configState: { exists: true, path: 'test-config', config: validConfig }, running: true })
+  try {
+    const toolbar = page.locator('.console-toolbar')
+    await toolbar.waitFor()
+    const title = toolbar.getByLabel('Meeting title')
+    await title.waitFor()
+    // Links vom Feld steht keine Beschriftung mehr.
+    assert.equal(await toolbar.locator('.meeting-title-field .field-caption').count(), 0)
+    assert.equal(await title.evaluate((element) => element.closest('label')?.textContent?.trim() ?? ''), '')
+    // Das Feld ist doppelt so breit wie zuvor (mindestens 360 px).
+    const width = await title.evaluate((element) => element.getBoundingClientRect().width)
+    assert.ok(width >= 360, `the title field is wide enough: ${width}`)
+  } finally { await page.close() }
+})
+
+test('the time format in the settings switches the clock in the transcript', async () => {
+  const page = await openApp({ configState: { exists: true, path: 'test-config', config: validConfig } })
+  try {
+    await emitSegments(page)
+    const meta = page.locator('.segment-meta').first()
+    await meta.waitFor()
+    // Standard ist die 12-Stunden-Uhr mit AM/PM.
+    assert.match(await meta.innerText(), /02:34:42\sPM/)
+    await page.getByRole('button', { name: 'Open settings dialog' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Settings', exact: true })
+    const select = dialog.getByRole('combobox', { name: 'Time format' })
+    assert.equal(await select.inputValue(), '12h')
+    await select.selectOption('24h')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await page.waitForFunction(() => window.lastSavedSettings?.timeFormat === '24h')
+    // Die 24-Stunden-Uhr zeigt dieselbe Uhrzeit ohne AM/PM.
+    assert.match(await meta.innerText(), /14:34:42/)
+    assert.doesNotMatch(await meta.innerText(), /AM|PM/)
   } finally { await page.close() }
 })
 

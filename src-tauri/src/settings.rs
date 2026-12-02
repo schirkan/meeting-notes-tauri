@@ -101,6 +101,9 @@ pub struct UserSettings {
     pub auto_language_detection: bool,
     #[serde(default = "default_true", deserialize_with = "deserialize_diarization")]
     pub diarization: bool,
+    /// Clock format of the transcript timestamps (T-532).
+    #[serde(default = "default_time_format")]
+    pub time_format: TimeFormat,
     #[serde(default)]
     pub transcript: TranscriptSettings,
     #[serde(default)]
@@ -343,6 +346,22 @@ pub struct TranscriptSettings {
     pub markdown_export: MarkdownExportSettings,
 }
 
+/// Clock format of the transcript timestamps (T-532).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TimeFormat {
+    /// 12-hour clock with an AM/PM suffix.
+    #[serde(rename = "12h")]
+    #[default]
+    TwelveHour,
+    /// 24-hour clock without a suffix.
+    #[serde(rename = "24h")]
+    TwentyFourHour,
+}
+
+fn default_time_format() -> TimeFormat {
+    TimeFormat::default()
+}
+
 /// Automatic Markdown export of the transcript.
 ///
 /// `path` is optional. When it is absent or blank, the export goes to the
@@ -551,21 +570,37 @@ pub async fn write_transcript_markdown(
     tokio::fs::create_dir_all(&target_dir).await?;
     static EXPORT_WRITE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     let _guard = EXPORT_WRITE_LOCK.lock().await;
-    let stamp = chrono::Local::now().format("%Y-%m-%d-%H-%M-%S");
+    let stamp = transcript_file_stamp(chrono::Local::now());
     let stem = transcript_file_stem(title);
-    let mut path = target_dir.join(format!("{stem}-{stamp}.md"));
+    let mut path = target_dir.join(format!("{stamp} {stem}.md"));
     if tokio::fs::try_exists(&path).await? {
-        path = target_dir.join(format!("{stem}-{stamp}-{}.md", uuid::Uuid::new_v4()));
+        path = target_dir.join(format!("{stamp} {stem}-{}.md", uuid::Uuid::new_v4()));
     }
     write_atomic(&path, markdown.as_bytes()).await?;
     Ok(path)
 }
 
-/// Suggested file name for the export: the sanitized meeting title with a
-/// timestamp (T-530).
+/// Suggested file name for the export: the local timestamp and the sanitized
+/// meeting title (T-530, T-533).
 pub(crate) fn transcript_file_name(title: Option<&str>) -> String {
-    let stamp = chrono::Local::now().format("%Y-%m-%d-%H-%M-%S");
-    format!("{}-{stamp}.md", transcript_file_stem(title))
+    transcript_file_name_at(chrono::Local::now(), title)
+}
+
+/// File name for a known moment: `yyyy-MM-dd hhmmss <title>.md` (T-533).
+pub(crate) fn transcript_file_name_at(
+    now: chrono::DateTime<chrono::Local>,
+    title: Option<&str>,
+) -> String {
+    format!(
+        "{} {}.md",
+        transcript_file_stamp(now),
+        transcript_file_stem(title)
+    )
+}
+
+/// Local timestamp of a transcript file name: `yyyy-MM-dd hhmmss` (T-533).
+pub(crate) fn transcript_file_stamp(now: chrono::DateTime<chrono::Local>) -> String {
+    format!("{} {}", now.format("%Y-%m-%d"), now.format("%H%M%S"))
 }
 
 /// Write the Markdown export to an explicit path - the file the user
@@ -614,11 +649,25 @@ pub(crate) fn transcript_file_stem(title: Option<&str>) -> String {
         shortened.pop();
     }
     if shortened.is_empty() {
-        "transcript".to_string()
-    } else {
-        shortened
+        return "transcript".to_string();
     }
+    // Windows reserves these device names; a file may not carry them, not even
+    // with an extension.
+    let head = shortened.split('.').next().unwrap_or_default();
+    if RESERVED_FILE_STEMS
+        .iter()
+        .any(|reserved| reserved.eq_ignore_ascii_case(head))
+    {
+        return format!("_{shortened}");
+    }
+    shortened
 }
+
+/// Device names that Windows reserves for files (T-533).
+const RESERVED_FILE_STEMS: [&str; 22] = [
+    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
+    "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+];
 
 pub(crate) fn transcript_output_directory(user: &UserSettings) -> Result<PathBuf, SettingsError> {
     Ok(markdown_export_dir(
@@ -657,6 +706,7 @@ pub fn default_user_settings() -> UserSettings {
         transcription: TranscriptionSettings::default(),
         diarization: true,
         auto_language_detection: true,
+        time_format: TimeFormat::default(),
         transcript: TranscriptSettings::default(),
         auto_start: AutoStartSettings::default(),
         window: WindowSettings::default(),
@@ -1081,6 +1131,48 @@ mod config_tests {
         assert_eq!(transcript_file_stem(Some("Q3/Q4: review")), "Q3-Q4--review");
         let long = "a".repeat(80);
         assert_eq!(transcript_file_stem(Some(&long)).len(), 60);
+    }
+
+    #[test]
+    fn the_transcript_file_name_carries_the_timestamp_and_the_title() {
+        let moment = chrono::Local::now();
+        let date = moment.format("%Y-%m-%d").to_string();
+        let time = moment.format("%H%M%S").to_string();
+        let name = transcript_file_name_at(moment, Some("Sprint Review"));
+        assert_eq!(name, format!("{date} {time} Sprint-Review.md"));
+        // Der Dateiname bleibt auch mit einem langen Titel kurz genug fuer Windows.
+        let long = "Segment".repeat(40);
+        let long_name = transcript_file_name_at(moment, Some(&long));
+        assert!(long_name.ends_with(".md"));
+        assert!(long_name.len() <= 10 + 1 + 6 + 1 + 60 + 3, "{long_name}");
+    }
+
+    #[test]
+    fn the_transcript_file_name_without_a_title_stays_readable() {
+        let moment = chrono::Local::now();
+        let name = transcript_file_name_at(moment, None);
+        assert_eq!(
+            name,
+            format!("{} transcript.md", transcript_file_stamp(moment))
+        );
+    }
+
+    #[test]
+    fn a_reserved_windows_name_is_not_used_as_a_file_name() {
+        assert_eq!(transcript_file_stem(Some("CON")), "_CON");
+        assert_eq!(transcript_file_stem(Some("nul")), "_nul");
+        assert_eq!(transcript_file_stem(Some("COM1")), "_COM1");
+        assert_eq!(transcript_file_stem(Some("Console")), "Console");
+    }
+
+    #[test]
+    fn the_time_format_falls_back_to_the_twelve_hour_clock() {
+        let without: UserSettings = serde_json::from_str(r#"{"language":"de-DE"}"#).unwrap();
+        assert_eq!(without.time_format, TimeFormat::TwelveHour);
+        let explicit: UserSettings = serde_json::from_str(r#"{"timeFormat":"24h"}"#).unwrap();
+        assert_eq!(explicit.time_format, TimeFormat::TwentyFourHour);
+        let encoded = serde_json::to_string(&explicit).unwrap();
+        assert!(encoded.contains("\"timeFormat\":\"24h\""), "{encoded}");
     }
 
     #[test]
