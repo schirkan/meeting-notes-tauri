@@ -88,11 +88,14 @@ p { line-height: 1.7; }
 .meeting-title-field input {
   min-width: 180px;
   max-width: 340px;
-  height: 28px;
-  padding: 3px 8px;
+  height: 24px;
+  min-height: 24px;
+  padding: 2px 8px;
   border-radius: 6px;
   font-size: 12px;
 }
+/* Kein lila Fokusrahmen auf dem Titelfeld - der Rand bleibt sichtbar. */
+.meeting-title-field input:focus-visible { outline: none; }
 .toolbar-actions { gap: 4px; }
 .console-header button { font-size: 11px; }
 .recording-actions > button { width: 84px; min-width: 84px; }

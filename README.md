@@ -40,8 +40,9 @@ The transcript page has a second toolbar below the header: the editable
 actions **Copy**, **Export**, **Clear** and **Speakers** on the right. The
 manual export opens a native save dialog, so the file and its name can be
 chosen; the automatic export still writes into the configured folder. The
-header keeps recording, settings and the overflow menu. On the start page
-the actions stay in the header and there is no second toolbar. If the
+header keeps recording, settings and the overflow menu - on the start page
+as well. There is no second toolbar on the start page: Copy, Export, Clear,
+Speakers and the running time belong to the transcript page. If the
 microphone and the speaker loopback are both selected in live mode, the
 **Speaker Loopback** label carries the hint **(Only for headset setup. May cost
 extra!)** - two audio streams mean two Azure audio streams.

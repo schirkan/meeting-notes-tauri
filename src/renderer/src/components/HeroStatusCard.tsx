@@ -109,19 +109,15 @@ export function HeroStatusCard(props: HeroStatusCardProps) {
             <Icon name="stop" /><span>{recordLabel}</span>
           </button>
         </div> : <div className="header-navigation">{props.navigation}</div>}
-        <div className="status-center">{!props.transcriptToolbar && timer}</div>
+        {/* T-532: Der Kopf traegt keine Transkriptaktionen und keinen Timer mehr -
+            beides steht in der zweiten Toolbar auf der Transkriptseite. */}
+        <div className="status-center" aria-hidden="true" />
         <div className="toolbar-actions utility-actions">
-          {!props.transcriptToolbar && copyButton}
-          {!props.transcriptToolbar && clearButton}
-          {!props.transcriptToolbar && speakersButton}
           <button className="icon-button" type="button" onClick={props.onOpenSettingsDialog} disabled={props.settingsDisabled}
             aria-label="Open settings dialog" title="Settings"><Icon name="settings" /></button>
           <details className="overflow-menu" ref={menuRef}>
             <summary aria-label="More actions" title="More actions"><Icon name="more" /></summary>
             <div className="menu">
-              {!props.transcriptToolbar && <button type="button" disabled={!props.canCopyTranscript} onClick={() => { closeMenu(); void props.onExportTranscript() }}>
-                <Icon name="download" />Export Markdown
-              </button>}
               <button type="button" onClick={() => { closeMenu(); props.onToggleDebug() }} aria-controls="console-debug" aria-pressed={props.debugVisible}>
                 <Icon name="terminal" />Debug log
               </button>

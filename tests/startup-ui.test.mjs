@@ -472,7 +472,8 @@ test('valid startup configuration leaves settings closed', async () => {
     await recordStart(page).locator('xpath=self::button[not(@disabled)]').waitFor()
     assert.equal(await page.getByRole('dialog').count(), 0)
     assert.equal(await page.locator('.toast').count(), 0)
-    assert.ok(await page.getByRole('button', { name: 'Speaker mapping show' }).isDisabled())
+    // Auf der Startseite gibt es keine Sprecherzuordnung in der oberen Leiste.
+    assert.equal(await page.getByRole('button', { name: /Speaker mapping/ }).count(), 0)
   } finally {
     await page.close()
   }
@@ -2062,7 +2063,8 @@ test('Console header stays compact, centered and stable across states and breakp
     }
     await page.setViewportSize({ width: 1280, height: 860 })
     await page.locator('.console-header').getByRole('button', { name: 'Home', exact: true }).click()
-    assert.ok(await page.getByRole('button', { name: 'Speaker mapping show' }).isDisabled())
+    // Auf der Startseite gibt es keine Transkriptaktionen in der oberen Leiste.
+    assert.equal(await page.getByRole('button', { name: /Speaker mapping/ }).count(), 0)
     await page.getByRole('button', { name: 'Transcript', exact: true }).click()
     assert.ok(await page.getByRole('button', { name: 'Speaker mapping show' }).isEnabled())
     await page.getByRole('button', { name: 'Home', exact: true }).click()
@@ -2177,7 +2179,8 @@ test('start-page audio settings persist and transcript reset remains stopped-onl
     assert.equal(await dialog.getByLabel('Primary language').count(), 0)
     assert.equal(await dialog.getByLabel('Speaker recognition').count(), 0)
     await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click()
-    assert.equal(await page.getByRole('button', { name: 'Clear transcript', exact: true }).isDisabled(), true)
+    // Auf der Startseite gibt es kein Clear - es steht in der zweiten Toolbar.
+    assert.equal(await page.getByRole('button', { name: 'Clear transcript', exact: true }).count(), 0)
     await recordStart(page).click()
     await emitSegments(page)
     assert.equal(await idle.count(), 0)
@@ -2389,6 +2392,8 @@ test('recording timer excludes pauses, freezes after stop and resets on a new st
     assert.equal(await page.locator('.live-badge time').innerText(), paused)
     await page.getByRole('button', { name: 'Resume', exact: true }).click()
     await page.waitForTimeout(1100)
+    // Segmente halten die Transkriptseite offen, sonst zeigt die Startseite.
+    await emitSegments(page)
     await page.getByRole('button', { name: 'Stop', exact: true }).click()
     const stopped = await page.locator('.live-badge time').innerText()
     await page.waitForTimeout(1100)
@@ -2514,6 +2519,25 @@ test('the transcript page adds a second toolbar with copy, clear, speakers, the 
     assert.equal(await title.inputValue(), '')
     await title.fill('Sprint Review')
     assert.equal(await title.inputValue(), 'Sprint Review')
+    // Das Titelfeld ist niedrig und zeigt keinen lila Fokusrahmen.
+    assert.equal(await title.evaluate((element) => element.getBoundingClientRect().height), 24)
+    await title.focus()
+    const focusStyle = await title.evaluate((element) => {
+      const style = getComputedStyle(element)
+      return { outline: style.outlineStyle, color: style.outlineColor }
+    })
+    // outline-style none heisst: es wird kein Rahmen gezeichnet.
+    assert.equal(focusStyle.outline, 'none')
+    const rules = await page.evaluate(() => {
+      try {
+        return [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).map((rule) => ({
+          selector: rule.selectorText ?? '', outline: rule.style?.outline ?? ''
+        }))
+      } catch { return [] }
+    })
+    // Der globale Fokusrahmen bleibt, nur dieses Feld nimmt ihn nicht.
+    assert.equal(rules.some((rule) => rule.selector.includes('input:focus-visible') && rule.outline.includes('solid')), true)
+    assert.equal(rules.some((rule) => rule.selector === '.meeting-title-field input:focus-visible' && rule.outline === 'none'), true)
   } finally { await page.close() }
 })
 
@@ -2598,9 +2622,16 @@ test('the start page keeps the transcript actions in the header and has no secon
   try {
     await page.locator('.home-workflow').first().waitFor()
     assert.equal(await page.locator('.console-toolbar').count(), 0)
-    assert.equal(await page.locator('.console-header').getByRole('button', { name: 'Copy transcript' }).count(), 1)
-    assert.equal(await page.locator('.console-header').getByRole('button', { name: 'Clear transcript' }).count(), 1)
-    assert.equal(await page.locator('.console-header').getByRole('button', { name: /Speaker mapping/ }).count(), 1)
+    // Copy, Export, Clear und Speakers stehen nur in der zweiten Toolbar.
+    assert.equal(await page.locator('.console-header').getByRole('button', { name: 'Copy transcript' }).count(), 0)
+    assert.equal(await page.locator('.console-header').getByRole('button', { name: 'Clear transcript' }).count(), 0)
+    assert.equal(await page.locator('.console-header').getByRole('button', { name: /Speaker mapping/ }).count(), 0)
+    assert.equal(await page.locator('.console-header').getByRole('button', { name: 'Export Markdown' }).count(), 0)
+    // Der Timer steht nicht mehr im Kopf.
+    assert.equal(await page.locator('.console-header .live-badge').count(), 0)
+    // Das Overflow-Menue enthaelt keinen Export mehr.
+    await page.locator('.overflow-menu > summary').click()
+    assert.equal(await page.locator('.overflow-menu .menu').getByRole('button', { name: 'Export Markdown' }).count(), 0)
   } finally { await page.close() }
 })
 

@@ -82,6 +82,12 @@ bleiben lokal in der App und im Export.
   die Transkriptseite eine eigene Werkzeugzeile hat.
 - Der Kopf bleibt auf der Transkriptseite fuer Aufnahme, Stop, Einstellungen
   und das Overflow-Menue. Auf der Startseite gibt es keine zweite Toolbar.
+- Auch auf der Startseite zeigt der Kopf keine Transkriptaktionen und keinen
+  Timer mehr: Copy, Export, Clear, Speakers und die Zeit stehen ausschliesslich
+  in der zweiten Toolbar der Transkriptseite. Der Export liegt nicht mehr im
+  Overflow-Menue, sondern nur noch in der zweiten Toolbar.
+- Das Titelfeld ist niedriger (24 px) und zeigt keinen lila Fokusrahmen; der
+  globale Fokusrahmen der anderen Eingabefelder bleibt unveraendert.
 
 ## Verifikation
 - `npm run test:sidecar` - Sidecar-Validierung mit den neuen Titelfaellen

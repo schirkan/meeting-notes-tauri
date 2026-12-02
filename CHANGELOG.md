@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- The start page header is now quiet: Copy, Export, Clear, Speakers and the running time live only in the second toolbar on the transcript page, and the export is no longer in the **...** menu. The header keeps recording controls, settings and the overflow menu.
+
+### Fixed
+- The meeting title field is lower (24 px instead of 28 px) and no longer shows the lilac focus frame.
+
 ## v0.3.1 - 2026-12-01
 
 ### Added
