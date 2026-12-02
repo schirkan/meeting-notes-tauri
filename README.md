@@ -10,7 +10,7 @@ also available on `main`.
 [🐛 Report an issue](https://github.com/schirkan/meeting-notes-tauri/issues) ·
 [📄 License](./LICENSE)
 
-This README describes **v0.3.1**: the redesigned home page, local WAV recording, file transcription, experimental Windows SAPI and Web Speech models, the **Cost per model** dialog with the Azure list prices, automatic meeting titles from the meeting window, a transcript toolbar with the meeting title, timer, Copy, Export, Clear and Speakers, a native save dialog for the manual Markdown export, and a Web Speech recording that survives a recoverable failure. Use the app and sidecar from the same ZIP; older sidecars are not supported. For v0.3.0, see the [v0.3.0 README](https://github.com/schirkan/meeting-notes-tauri/blob/v0.3.0/README.md).
+This README describes **v0.3.2**: the redesigned home page, local WAV recording, file transcription, experimental Windows SAPI and Web Speech models, the **Cost per model** dialog with the Azure list prices, automatic meeting titles from the meeting window, a transcript toolbar with the meeting title, timer, Copy, Export, Clear and Speakers, a native save dialog for the manual Markdown export, a configurable 12/24-hour clock, an export file name with timestamp and meeting title, a proxy-aware file transcription with a step-by-step connection test, and a Web Speech recording that survives a recoverable failure. Use the app and sidecar from the same ZIP; older sidecars are not supported. For v0.3.1, see the [v0.3.1 README](https://github.com/schirkan/meeting-notes-tauri/blob/v0.3.1/README.md).
 
 ## ✨ Features
 

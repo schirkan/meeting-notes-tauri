@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.3.2 - 2026-12-02
 
 ### Added
 - **Time format** under **Settings > General**: the transcript clock switches between 12 hours (AM/PM) and 24 hours. The setting is stored with the other user settings and survives a restart.
