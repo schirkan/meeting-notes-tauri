@@ -200,6 +200,7 @@ als veroeffentlicht. Das Portable-ZIP `MeetingNotes-v0.3.2-win-x64.zip` hat
 stimmt mit `SHA256SUMS.txt` und den drei Hashes im Archiv ueberein. Beide
 Binaries tragen `ProductVersion` 0.3.2. Das belegt Pipeline und Assets, nicht
 eine erneute lokale Hardware- oder Live-Azure-Abnahme.
+Workboard: `6f7939b9-eabb-43a6-b003-7edf5fe2f3f2`.
 
 ### Weitere Nachweise
 
