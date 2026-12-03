@@ -49,7 +49,7 @@ _Dieser Abschnitt wird von `npm run docs:specs` aus den Spec-Dateien erzeugt._
 | T-524 | 64-Bit-Engine fuer Deutsch und Englisch, Mic und Loopback einzeln sowie getrennt bei gleichzei… |
 | T-524 | Mindestens 30 Minuten Referenzgespraech fuer die experimentellen Modelle inkl. Ueberlappung un… |
 | T-524 | Clean-Machine-Nachweis am getrimmten Portable-ZIP: kein Azure-Konto oder Key, dokumentierte Wi… |
-| T-525 | Reales Mikrofon und Loopback zusammen aufnehmen; Synchronitaet und automatisches Stoppen am Me… |
+| T-525 | Automatisches Stoppen am Meeting-Ende messen. |
 
 ### Offen als bewusste Entscheidung (8 Punkte)
 
