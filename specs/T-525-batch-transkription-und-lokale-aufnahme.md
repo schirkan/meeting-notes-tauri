@@ -21,13 +21,7 @@ Abhaengigkeiten: [T-509](./T-509-audio-capture-auf-wasapirecorderbuilder-umstell
 - [x] Batch-Auto-Start und -Stop steuern den lokalen Audiorecorder, nicht einen STT-Dienst. Beleg: `src-tauri/src/commands.rs`, `sidecar/BatchAudioRecorder.cs`.
 - [x] Dateierkennung fuer die drei Batch-Modelle und Uebergabe an die bestehende Transkriptansicht. Beleg: [BatchTranscription.cs](../sidecar/BatchTranscription.cs), [use-app-state.ts](../src/renderer/src/use-app-state.ts).
 - [x] Modelleigenes Verhalten der Dateioptionen geprueft: MAI erlaubt Sprechererkennung und automatische Spracherkennung, SAPI nicht. Beleg: `tests/startup-ui.test.mjs` ("the file panel keeps speaker recognition and automatic language detection for the MAI model"), `src/renderer/src/components/BatchAudioPanel.tsx`.
-- [x] Die Aufnahme bleibt stetig: die Geraeteuhr verankert die Spur, das Audio selbst
-  laeuft ohne Luecke von Paket zu Paket. Beleg: `sidecar/BatchAudioRecorder.cs`
-  (`WaveTrack.Anchor`), `sidecar/Validation/BatchAudioValidation.cs` ("A device clock
-  that drifts against the sample count leaves the recording seamless"). Messung am
-  03.12.2026 mit 440-Hz-Ton ueber den Loopback (8 s, echter Sidecar-Lauf): vor der
-  Aenderung 527 Spruenge im Speaker-WAV, danach 2 - das ist der Tonansatz aus der
-  Stille. Keine Luecken mehr im Signal.
+- [x] Die Aufnahme bleibt stetig: die Geraeteuhr verankert die Spur, das Audio selbst laeuft ohne Luecke von Paket zu Paket. Beleg: `sidecar/BatchAudioRecorder.cs` (`WaveTrack.Anchor`), `sidecar/Validation/BatchAudioValidation.cs` ("A device clock that drifts against the sample count leaves the recording seamless"). Messung am 03.12.2026 mit 440-Hz-Ton ueber den Loopback (8 s, echter Sidecar-Lauf): vor der Aenderung 527 Spruenge im Speaker-WAV, danach 2 - das ist der Tonansatz aus der Stille. Keine Luecken mehr im Signal.
 - [ ] Reales Mikrofon und Loopback zusammen aufnehmen; Synchronitaet und automatisches Stoppen am Meeting-Ende messen. - **offen**: erfordert freigegebene Audioquellen und eine interaktive Meeting-App.
 - [x] Bestaetigten WAV-Upload mit Azure Standard und Azure MAI an einer geeigneten Ressource geprueft. Beleg: Nutzerabnahme vom 28.11.2026.
 
