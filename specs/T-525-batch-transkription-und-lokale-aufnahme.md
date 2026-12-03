@@ -27,3 +27,5 @@ Abhaengigkeiten: [T-509](./T-509-audio-capture-auf-wasapirecorderbuilder-umstell
 - [x] Bestaetigten WAV-Upload mit Azure Standard und Azure MAI an einer geeigneten Ressource geprueft. Beleg: Nutzerabnahme vom 28.11.2026.
 
 Workboard: `440e6921-7d49-4702-b849-2fb43e36d1f4`, `1e4f4251-fa49-4649-8fa0-2a8aaafef632`.
+
+Der Abbruch der Dateitranskription steht in [T-537](./T-537-dateitranskription-abbrechen.md).

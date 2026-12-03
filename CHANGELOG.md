@@ -9,7 +9,11 @@
 ### Changed
 - The clock in the transcript now defaults to the 24-hour format. A saved 12-hour setting stays as it is.
 
+### Added
+- A running file transcription can be cancelled. While the transcription runs, the file panel offers a **Cancel** button. The sidecar process ends with the run, and the selected WAV files and the previous transcript stay unchanged.
+
 ### Fixed
+- The settings dialog no longer closes when the mouse is pressed inside the dialog and released outside. It now closes only when the mouse is pressed outside.
 - The local recording no longer crackles in the speaker file. The positions of the audio packets were taken from two different clocks at the same time, so the writer dropped and overlapped samples. The device clock now anchors a recording and the audio continues from one packet to the next without a gap.
 - If the WASAPI engine cannot deliver 16-bit PCM, the recording asks it for 32-bit float in the target format and converts the sample width itself. The MediaFoundation resampler is only used as a last resort.
 

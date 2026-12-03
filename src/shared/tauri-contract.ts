@@ -13,6 +13,7 @@ export const TAURI_COMMANDS = {
   pickBatchAudio: 'pick_batch_audio',
   inspectBatchAudio: 'inspect_batch_audio',
   transcribeBatchAudio: 'transcribe_batch_audio',
+  cancelBatchTranscription: 'cancel_batch_transcription',
   stopRecording: 'stop_recording',
   pauseRecording: 'pause_recording',
   resumeRecording: 'resume_recording',

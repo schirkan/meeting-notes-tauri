@@ -122,9 +122,20 @@ async function openApp(options) {
       transcribeBatchAudio: async (tracks, provider, model) => {
         window.batchCalls ??= []
         window.batchCalls.push({ tracks, provider, model })
-        if (input.deferBatch && window.batchCalls.length === 1) await new Promise(resolve => { window.completeBatch = resolve })
+        if (input.deferBatch && window.batchCalls.length === 1) {
+          await new Promise((resolve, reject) => {
+            window.completeBatch = resolve
+            window.failBatch = () => reject(new Error('The file transcription was cancelled.'))
+          })
+        }
         if (window.batchError) throw window.batchError
         return window.batchResult
+      },
+      cancelBatchTranscription: async () => {
+        window.batchCancelCalls = (window.batchCancelCalls ?? 0) + 1
+        if (input.batchCancelError) throw input.batchCancelError
+        // Der Sidecar bricht den Lauf ab und meldet den Abbruch als Fehler.
+        window.failBatch?.()
       },
       pause: async () => { window.lastPauseCalled = true; return window.emitStatus({ ...currentStatus, paused: true }) },
       resume: async () => { window.lastResumeCalled = true; return window.emitStatus({ ...currentStatus, paused: false }) },
@@ -2762,4 +2773,54 @@ test('the start page warns about two audio sources in live mode only', async () 
     await batch.locator('.home-workflow').first().waitFor()
     assert.equal(await batch.locator('.headset-hint').count(), 0)
   } finally { await batch.close() }
+})
+
+test('a running file transcription can be cancelled', async () => {
+  const mic = 'D:/cancel.wav'
+  const page = await openApp({ timezoneId: 'Europe/Berlin', configState: { exists: true, path: 'test-config', config: validConfig },
+    fileTranscription: { model: 'windows-sapi' }, batchPickerResult: mic, deferBatch: true,
+    transcript: { markdownExport: { enabled: false } } })
+  try {
+    const form = fileWorkflow(page)
+    await form.getByRole('button', { name: 'Select file for microphone WAV' }).click()
+    // Die Startzeit braucht einen UTC-Offset, sonst startet die Transkription nicht.
+    const start = form.getByLabel('Microphone start time')
+    await start.fill('2026-10-25T02:30')
+    await form.getByLabel('Microphone UTC offset').selectOption({ label: 'UTC+01:00' })
+    await form.getByRole('button', { name: 'Transcribe', exact: true }).click()
+    // Waehrend der Transkription gibt es einen Abbruch-Knopf.
+    const cancel = form.getByRole('button', { name: 'Cancel', exact: true })
+    await cancel.waitFor()
+    await cancel.click()
+    assert.equal(await page.evaluate(() => window.batchCancelCalls), 1)
+    // Der Sidecar bricht den Lauf ab und meldet den Abbruch.
+    // Der Abbruch ist eine Info, kein Fehler - die Dateien bleiben gewaehlt.
+    await page.waitForTimeout(200)
+    const toast = await page.evaluate(() => document.body.innerText)
+    assert.match(toast, /cancelled/i)
+    assert.doesNotMatch(toast, /could not be transcribed/i)
+    assert.equal(await form.getByLabel('Microphone WAV file path').inputValue(), mic)
+  } finally { await page.close() }
+})
+
+test('the settings dialog stays open when the mouse is released outside after a click inside', async () => {
+  const page = await openApp({ timezoneId: 'Europe/Berlin', configState: { exists: true, path: 'test-config', config: validConfig } })
+  try {
+    await page.getByRole('button', { name: 'Open settings dialog' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Settings', exact: true })
+    await dialog.waitFor()
+    // Text markieren: die Maustaste wird im Dialog gedrueckt und ausserhalb
+    // losgelassen. Der Dialog darf dabei nicht schliessen.
+    const field = dialog.getByLabel('Speech recognition endpoint (stt)', { exact: true })
+    const box = await field.boundingBox()
+    await page.mouse.move(box.x + 5, box.y + 5)
+    await page.mouse.down()
+    await page.mouse.move(5, 5)
+    await page.mouse.up()
+    await page.waitForTimeout(100)
+    assert.equal(await dialog.isVisible(), true)
+    // Ein Klick ausserhalb schliesst den Dialog.
+    await page.mouse.click(5, 5)
+    await dialog.waitFor({ state: 'hidden' })
+  } finally { await page.close() }
 })

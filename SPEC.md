@@ -24,7 +24,7 @@ Diese Spezifikation ist die **Windows-Variante** von `../meeting-notes/SPEC-v0.1
 
 Die Checkboxen wurden gegen den **Code** geprueft, nicht gegen den Spec-Status:
 jeder abgehakte Punkt traegt den Beleg im Klartext (`Beleg: …`), jeder offene
-Punkt nennt den konkreten Grund (`- **offen**: …`). Ergebnis: **58 Specs** als
+Punkt nennt den konkreten Grund (`- **offen**: …`). Ergebnis: **60 Specs** als
 `umgesetzt` bzw. `teils umgesetzt` markiert, **22 offene Punkte in 13 Specs**.
 Vorher waren ueber 70 Checkboxen offen, obwohl die Funktion ueberwiegend fertig
 und verifiziert war - die Specs sind jetzt mit dem Stand der Implementierung
@@ -180,6 +180,8 @@ Eine portable, unsignierte Windows-Anwendung fuer Live-Transkripte und lokale Au
 - Die lokal gespeicherten WAV-Dateien tragen `<yyyy-MM-dd> <hhmmss> <audio source> <meeting title>.wav` - ohne GUID; Rust vergibt den Namen und uebergibt ihn dem Sidecar. Siehe [T-534](./specs/T-534-wav-dateiname-ohne-guid.md).
 - Beim Auswaehlen einer WAV und waehrend der Transkription zeigt die Dateitranskription eine Ladeanzeige. Siehe [T-535](./specs/T-535-ladeanzeige-bei-dateiauswahl-und-transkription.md).
 - Die Transkriptuhr zeigt standardmaessig die 24-Stunden-Uhr; eine gespeicherte 12-Stunden-Einstellung bleibt erhalten. Siehe [T-536](./specs/T-536-24-stunden-uhr-als-voreinstellung.md).
+- Eine laufende Dateitranskription laesst sich abbrechen; der Sidecar-Prozess endet mit dem Lauf, die WAV-Dateien und das bisherige Transkript bleiben unveraendert. Siehe [T-537](./specs/T-537-dateitranskription-abbrechen.md).
+- Der Settings-Dialog schliesst nur, wenn die Maustaste ausserhalb des Dialogs gedrueckt wird; ein Zug nach aussen waehrend einer Textmarkierung schliesst ihn nicht mehr. Siehe [T-538](./specs/T-538-dialog-schliesst-bei-klick-nach-unten-ausserhalb.md).
 - Nach einem Sidecar-Crash kann der Nutzer mit **Start** eine neue Sitzung beginnen, ohne die App neu zu starten. Kein automatischer Reconnect; das alte Transkript bleibt bis zum manuellen Start erhalten. Veraltete Prozess-Events/Timeouts werden ignoriert und absichtliches Stoppen meldet keinen Crash.
 - **Transcription** im Settings-Dialog enthaelt Auto-Start, Auto-Stop und den automatischen Markdown-Export mit optionalem Pfad und nativem Ordner-Picker. Leer bedeutet Anwendungsverzeichnis. Die Fensteroptionen stehen unter **General**.
 - Die initiale Fenstergroesse ist 950 x 650 logische Pixel; das Fenster bleibt skalierbar.
@@ -384,6 +386,8 @@ generierte Uebersicht im Abschnitt **Stand der Specs** fasst offene Punkte zusam
 - [T-534: WAV-Dateiname ohne GUID](./specs/T-534-wav-dateiname-ohne-guid.md)
 - [T-535: Ladeanzeige bei Dateiauswahl und Transkription](./specs/T-535-ladeanzeige-bei-dateiauswahl-und-transkription.md)
 - [T-536: 24-Stunden-Uhr als Voreinstellung](./specs/T-536-24-stunden-uhr-als-voreinstellung.md)
+- [T-537: Dateitranskription abbrechen](./specs/T-537-dateitranskription-abbrechen.md)
+- [T-538: Dialog schliesst beim Klick nach unten ausserhalb](./specs/T-538-dialog-schliesst-bei-klick-nach-unten-ausserhalb.md)
 
 ### Qualitaet, Build und Release
 - [T-500: Qualitaetssicherung und Akzeptanz](./specs/T-500-qualitaetssicherung-und-akzeptanztests.md)

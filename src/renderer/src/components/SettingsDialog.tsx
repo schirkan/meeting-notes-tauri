@@ -102,7 +102,16 @@ export function SettingsDialog(props: SettingsDialogProps) {
   }
 
   return (
-    <div className="settings-dialog-overlay" role="presentation" onClick={props.closeOnBackdrop === false ? undefined : onClose}>
+    // Der Dialog schliesst nur, wenn die Maustaste ausserhalb gedrueckt wird.
+    // Ein 'click' feuert auch, wenn die Taste im Dialog gedrueckt und ausserhalb
+    // losgelassen wird - das war beim Markieren von Text unerwartet.
+    <div
+      className="settings-dialog-overlay"
+      role="presentation"
+      onMouseDown={props.closeOnBackdrop === false ? undefined : (event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
       <section
         ref={dialogRef}
         className={['settings-dialog', scrollable && 'settings-dialog-scroll', props.className].filter(Boolean).join(' ')}
@@ -110,7 +119,6 @@ export function SettingsDialog(props: SettingsDialogProps) {
         aria-modal="true"
         aria-label={title}
         aria-busy={busy}
-        onClick={(event) => event.stopPropagation()}
       >
         <div className="settings-dialog-header">
           <h2>{title}</h2>

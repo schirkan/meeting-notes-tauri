@@ -5,6 +5,8 @@ Status: umgesetzt
 Priorität: high
 Abhängigkeiten: T-402, T-304
 
+Das Schliessen des Dialogs bei einem Klick nach unten ausserhalb steht in [T-538](./T-538-dialog-schliesst-bei-klick-nach-unten-ausserhalb.md).
+
 ## Goal
 Azure-, Benutzer- und Proxy-Einstellungen bearbeiten und HTTPS sowie native Speech/WSS-Verbindungen getrennt mit nachvollziehbaren Ergebnissen testen.
 

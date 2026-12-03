@@ -73,6 +73,7 @@ const api: TranscriptApi = {
   inspectBatchAudio: (path) => invoke<BatchAudioInspection>(TAURI_COMMANDS.inspectBatchAudio, { path }),
   transcribeBatchAudio: (tracks, expectedProvider, expectedModel) =>
     invoke<TranscriptSegment[]>(TAURI_COMMANDS.transcribeBatchAudio, { tracks, expectedProvider, expectedModel }),
+  cancelBatchTranscription: () => invoke<void>(TAURI_COMMANDS.cancelBatchTranscription),
   stop: () => invoke<TranscriptStatus>(TAURI_COMMANDS.stopRecording),
   pause: () => invoke<TranscriptStatus>(TAURI_COMMANDS.pauseRecording),
   resume: () => invoke<TranscriptStatus>(TAURI_COMMANDS.resumeRecording),

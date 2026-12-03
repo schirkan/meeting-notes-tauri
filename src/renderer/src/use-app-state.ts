@@ -20,7 +20,7 @@ import type {
 import { type ConfigDraft, draftToConfig, isBatchSpeechEndpoint, isConfigComplete, toConfigDraft } from './config-utils'
 import type { ConnectivityResult } from './components/ConnectivityDialog'
 import { canUseWebSpeech, WebSpeechSession } from './web-speech'
-import { batchTracks, earliestTrackStart, slotsFromRecording, type BatchAction, type BatchAudioSlots } from './batch-audio'
+import { BATCH_CANCELLED_MESSAGE, batchTracks, earliestTrackStart, slotsFromRecording, type BatchAction, type BatchAudioSlots } from './batch-audio'
 
 function errorDetail(error: unknown, fallback: string): string {
   if (error instanceof Error) return error.message || fallback
@@ -114,6 +114,7 @@ export function useAppState(aboutOpen: boolean) {
   const fileDefaults = fileTranscriptionDefaults(settings)
   const [batchTranscriptStart, setBatchTranscriptStart] = useState<string | undefined>()
   const [batchAction, setBatchAction] = useState<BatchAction | null>(null)
+  const [batchCancelling, setBatchCancelling] = useState(false)
   const lastCompletedRecordingRef = useRef<string | null>(null)
   const batchPendingRef = useRef(false)
   const startPendingRef = useRef(false)
@@ -1202,6 +1203,21 @@ export function useAppState(aboutOpen: boolean) {
     })
   }
 
+  // T-537: Der Nutzer kann eine laufende Dateitranskription abbrechen.
+  // Der Sidecar-Prozess stirbt mit dem Lauf; die WAV-Dateien und das
+  // bisherige Transkript bleiben unveraendert.
+  const onCancelBatchAudio = async () => {
+    if (batchAction !== 'transcribe' || batchCancelling) return
+    setBatchCancelling(true)
+    try {
+      await window.transcriptApi.cancelBatchTranscription()
+    } catch (error) {
+      showError(errorDetail(error, 'The transcription could not be cancelled.'))
+    } finally {
+      setBatchCancelling(false)
+    }
+  }
+
   const onTranscribeBatchAudio = async () => {
     if (!canUseBatchAudio() || settingsSaveFailed) return
     const batchModel = fileTranscriptionDefaults(settingsRef.current).model
@@ -1261,9 +1277,17 @@ export function useAppState(aboutOpen: boolean) {
         showInfo('Batch transcript ready.')
       }
     } catch (error) {
-      showError(errorDetail(error, 'The selected audio could not be transcribed.'))
+      // T-537: Ein Abbruch ist kein Fehler - der Lauf wurde gewollt beendet.
+      // Die WAV-Dateien und das bisherige Transkript bleiben unveraendert.
+      const message = errorDetail(error, 'The selected audio could not be transcribed.')
+      if (message === BATCH_CANCELLED_MESSAGE) {
+        showInfo('The file transcription was cancelled. The audio files are unchanged.')
+      } else {
+        showError(message)
+      }
     } finally {
       batchPendingRef.current = false
+      setBatchCancelling(false)
       setBatchAction(null)
     }
   }
@@ -1388,6 +1412,8 @@ export function useAppState(aboutOpen: boolean) {
     onChangeBatchStart,
     onCheckBatchModel: () => fileDefaults.model === 'windows-sapi' ? onTestConnectivity('windows-sapi') : Promise.resolve(),
     onTranscribeBatchAudio,
+    onCancelBatchAudio,
+    batchCancelling,
     knownSpeakers,
     lastError,
     onCopyTranscript,

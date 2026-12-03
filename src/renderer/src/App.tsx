@@ -51,6 +51,8 @@ export function App() {
     onChangeBatchStart,
     onCheckBatchModel,
     onTranscribeBatchAudio,
+    onCancelBatchAudio,
+    batchCancelling,
     knownSpeakers,
     meetingTitle,
     setMeetingTitle,
@@ -224,7 +226,8 @@ export function App() {
           </section>
           <BatchAudioPanel slots={batchAudioSlots} defaults={fileDefaults} action={batchAction}
             disabled={controlsDisabled} onDefaultsChange={setFileDefaults} onPick={onPickBatchAudio} onClear={onClearBatchAudio}
-            onChangeStart={onChangeBatchStart} onCheckModel={onCheckBatchModel} onTranscribe={onTranscribeBatchAudio} />
+            onChangeStart={onChangeBatchStart} onCheckModel={onCheckBatchModel} onTranscribe={onTranscribeBatchAudio}
+        onCancel={onCancelBatchAudio} cancelling={batchCancelling} />
         </div></div> : <div className={`layout-grid console-grid ${showSpeakers ? '' : 'inspector-hidden'}`}>
           <TranscriptPanel
             segments={segments}

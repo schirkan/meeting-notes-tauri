@@ -27,6 +27,8 @@ type BatchAudioPanelProps = {
   onChangeStart: (source: BatchAudioSource, startedAt: string) => void
   onCheckModel: () => Promise<void>
   onTranscribe: () => Promise<void>
+  onCancel: () => Promise<void>
+  cancelling: boolean
 }
 
 export function BatchAudioPanel(props: BatchAudioPanelProps) {
@@ -105,6 +107,9 @@ export function BatchAudioPanel(props: BatchAudioPanelProps) {
         {!hasFiles && <span className="meta" id="transcribe-hint">Select at least one WAV to continue.</span>}
         {action === 'transcribe' && <span className="home-busy-hint"><Spinner label="Transcription in progress" />Transcribing the selected audio…</span>}
         {native && <button type="button" onClick={() => void props.onCheckModel()} disabled={disabled}>Check model availability</button>}
+        {action === 'transcribe' && <button type="button" onClick={() => void props.onCancel()} disabled={props.cancelling}>
+          {props.cancelling ? 'Cancelling…' : 'Cancel'}
+        </button>}
         <button className="primary-button" type="button" onClick={() => void props.onTranscribe()}
           aria-describedby={!hasFiles ? 'transcribe-hint' : undefined} disabled={disabled || !hasFiles}>
           {action === 'transcribe' ? <><Spinner label="Transcribing the selected audio" />Transcribing…</> : 'Transcribe'}

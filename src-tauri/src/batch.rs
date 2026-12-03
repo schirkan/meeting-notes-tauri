@@ -9,6 +9,47 @@ use tauri_plugin_dialog::DialogExt;
 
 use crate::state::{DebugLogEntryLevel, DebugLogEntrySource};
 use crate::{commands, connectivity, events::BatchRecording, settings, sidecar, state::AppState};
+
+/// Bricht eine laufende Dateitranskription ab (T-537).
+///
+/// Der Sidecar laeuft als Kindprozess. Das Signal beendet ihn, damit die
+/// Oberflaeche nicht auf das Zeitlimit von 30 Minuten warten muss.
+///
+/// Der Zaehler statt eines einfachen Merkers: jeder Lauf merkt sich den
+/// Stand zu seinem Beginn. Ein Abbruch, der vorher fuer einen anderen Lauf
+/// angefordert wurde, stoert den naechsten Lauf nicht.
+#[derive(Clone, Default)]
+pub struct BatchCancel {
+    requests: std::sync::Arc<std::sync::atomic::AtomicU64>,
+    notify: std::sync::Arc<tokio::sync::Notify>,
+}
+
+impl BatchCancel {
+    /// Meldet dem laufenden Transkriptionslauf, dass er abbrechen soll.
+    pub(crate) fn request(&self) {
+        self.requests
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.notify.notify_one();
+    }
+
+    /// Der Stand zu Beginn eines Laufs.
+    pub(crate) fn baseline(&self) -> u64 {
+        self.requests.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// Wartet, bis sich der Stand gegenueber dem Startwert aendert.
+    pub(crate) async fn wait_after(&self, baseline: u64) {
+        loop {
+            if self.requests.load(std::sync::atomic::Ordering::SeqCst) != baseline {
+                return;
+            }
+            // notify_one legt ein Permit ab, wenn gerade niemand wartet.
+            // Deshalb geht kein Signal verloren, das zwischen der Pruefung
+            // und dem Warten eintrifft.
+            self.notify.notified().await;
+        }
+    }
+}
 use settings::{AzureSpeechModel, RecognitionProvider};
 
 #[tauri::command]
@@ -313,6 +354,20 @@ pub struct BatchSegment {
     state: &'static str,
 }
 
+/// Meldung des abgebrochenen Laufs. Die Oberflaeche erkennt sie ueber
+/// <see cref="CANCELLED_MESSAGE"/> und stellt den vorherigen Zustand wieder her.
+pub(crate) const CANCELLED_MESSAGE: &str = "The file transcription was cancelled.";
+
+/// Bricht die laufende Dateitranskription ab (T-537).
+///
+/// Der Lauf beendet den Sidecar-Prozess und meldet
+/// <see cref="CANCELLED_MESSAGE"/>. Die WAV-Dateien bleiben unveraendert.
+#[tauri::command]
+pub fn cancel_batch_transcription(app: AppHandle) -> Result<(), String> {
+    app.state::<BatchCancel>().request();
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn transcribe_batch_audio(
     app: AppHandle,
@@ -414,6 +469,9 @@ async fn run_batch_audio(
             user.diarization,
         ));
     validate_tracks(&tracks).await?;
+    // T-537: Der Abbruch gilt fuer den ganzen Lauf, also fuer alle Spuren.
+    let cancel = app.state::<BatchCancel>();
+    let baseline = cancel.baseline();
     let azure = if provider == RecognitionProvider::Azure {
         let mut config = azure.ok_or(
             "Enter Azure credentials before transcribing. The recording is still saved locally.",
@@ -510,10 +568,40 @@ async fn run_batch_audio(
                     );
             }
         }
-        let output = tokio::time::timeout(Duration::from_secs(1800), command.output())
-            .await
-            .map_err(|_| "File transcription timed out. The audio files were kept.".to_string())?
+        // T-537: Der Nutzer kann die Dateitranskription abbrechen. Der
+        // Kindprozess stirbt mit dem Lauf, damit kein Sidecar weiterlaeuft.
+        // Die Ausgabe laeuft in eigenen Tasks, damit der Prozess hier
+        // killbar bleibt - wait_with_output wuerde ihn uebernehmen.
+        let mut child = command
+            .spawn()
             .map_err(|err| format!("The file transcription worker could not start: {err}"))?;
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or("The file transcription worker produced no output.")?;
+        let stderr = child
+            .stderr
+            .take()
+            .ok_or("The file transcription worker produced no output.")?;
+        let stdout_task = tokio::spawn(async move { read_all(stdout).await });
+        let stderr_task = tokio::spawn(async move { read_all(stderr).await });
+        let status = tokio::select! {
+            result = tokio::time::timeout(Duration::from_secs(1800), child.wait()) => result
+                .map_err(|_| "File transcription timed out. The audio files were kept.".to_string())?
+                .map_err(|err| format!("The file transcription worker could not start: {err}"))?,
+            _ = cancel.wait_after(baseline) => {
+                let _ = child.kill().await;
+                let _ = child.wait().await;
+                return Err(CANCELLED_MESSAGE.to_string());
+            }
+        };
+        let stdout = stdout_task.await.unwrap_or_default();
+        let stderr = stderr_task.await.unwrap_or_default();
+        let output = std::process::Output {
+            status,
+            stdout,
+            stderr,
+        };
         for line in output.stdout.split(|byte| *byte == b'\n') {
             if let Ok(event) = serde_json::from_slice::<serde_json::Value>(line) {
                 if event["code"] == "BATCH_SAPI_DIAGNOSTICS"
@@ -584,6 +672,14 @@ fn phrase_time(
         })
 }
 
+/// Liest einen Pipe bis zum Ende. Der Sidecar schreibt seine Antworten als
+/// JSON-Zeilen auf stdout.
+async fn read_all(mut pipe: impl tokio::io::AsyncRead + Unpin) -> Vec<u8> {
+    let mut buffer = Vec::new();
+    let _ = tokio::io::AsyncReadExt::read_to_end(&mut pipe, &mut buffer).await;
+    buffer
+}
+
 fn parse_output(stdout: &[u8], success: bool) -> Result<BatchResult, String> {
     let mut result = None;
     let mut error = None;
@@ -611,6 +707,33 @@ fn parse_output(stdout: &[u8], success: bool) -> Result<BatchResult, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_cancel_request_ends_a_running_file_transcription() {
+        let cancel = BatchCancel::default();
+        let baseline = cancel.baseline();
+        // Ohne Anfrage wartet der Lauf weiter.
+        assert!(
+            tokio::time::timeout(Duration::from_millis(50), cancel.wait_after(baseline))
+                .await
+                .is_err()
+        );
+        cancel.request();
+        tokio::time::timeout(Duration::from_secs(5), cancel.wait_after(baseline))
+            .await
+            .expect("the cancel request reaches the running transcription");
+        // Ein Abbruch, der vor dem Start angefordert wurde, stoert den
+        // naechsten Lauf nicht: der Zaehler merkt sich den Stand.
+        let next = cancel.baseline();
+        cancel.request();
+        let fresh = cancel.baseline();
+        assert_ne!(next, fresh);
+        assert!(
+            tokio::time::timeout(Duration::from_millis(50), cancel.wait_after(fresh))
+                .await
+                .is_err()
+        );
+    }
 
     #[test]
     fn parses_explicit_worker_result_or_failure() {

@@ -4,6 +4,9 @@ export const BATCH_SOURCES = ['mic', 'speaker'] as const
 export type BatchAudioSlots = Partial<Record<BatchAudioSource, { path: string; startedAt: string; estimated: boolean }>>
 /** Running action of the file workflow (T-535): the picker names the source. */
 export type BatchAction = 'pick-mic' | 'pick-speaker' | 'transcribe'
+
+/** The file transcription was cancelled by the user (T-537). */
+export const BATCH_CANCELLED_MESSAGE = 'The file transcription was cancelled.'
 const localStartPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?$/
 const dayMs = 86_400_000
 

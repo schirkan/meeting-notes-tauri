@@ -37,6 +37,7 @@ pub fn run() {
         .manage(tray::WindowBehavior::default())
         .on_window_event(tray::on_window_event)
         .manage(commands::CaptureStartGate::default())
+        .manage(batch::BatchCancel::default())
         .manage(Mutex::new(autostart::RecordingLifecycle::default()))
         .manage(Arc::new(Mutex::new(None::<SidecarHandle>)) as SidecarCache)
         .setup(|app| {
@@ -102,6 +103,7 @@ pub fn run() {
             batch::pick_batch_audio,
             batch::inspect_batch_audio,
             batch::transcribe_batch_audio,
+            batch::cancel_batch_transcription,
             commands::stop_recording,
             commands::pause_recording,
             commands::resume_recording,
