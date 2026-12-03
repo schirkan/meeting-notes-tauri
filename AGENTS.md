@@ -192,6 +192,7 @@ Offene Abnahmen und Messverfahren: [T-500](./specs/T-500-qualitaetssicherung-und
 - Release v0.3.1 mit Nachweis der veroeffentlichten Assets: `e2658074-6db3-4787-8c3c-f06accb97481`.
 - Release v0.3.2 mit Nachweis der veroeffentlichten Assets: `6f7939b9-eabb-43a6-b003-7edf5fe2f3f2`.
 - Unabhaengiger Batch-Dateidialog, zeitgestempelte WAVs und Vorbelegung nach Stop: `1e4f4251-fa49-4649-8fa0-2a8aaafef632`.
+- Knacken im lokalen Recording (Speaker-Loopback) behoben: `2154c490-0f6f-4171-9637-46f3571f4575`.
 
 - Board `meeting-notes-tauri`: Review-Fixes und lokaler Release-Kandidat v0.1.6
   (`a9c11271-1d10-4911-a382-3b79d3aa4c36`, done).
