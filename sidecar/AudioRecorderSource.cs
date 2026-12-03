@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using NAudio.CoreAudioApi;
@@ -15,14 +16,20 @@ namespace MeetingNotes.Sidecar;
 /// auf das Zielformat (16 kHz / 16-bit / mono). Die Frames kommen dann ohne
 /// Zwischenpuffer und ohne Resampler an.</para>
 ///
-/// <para><b>Resampler-Modus:</b> Kann die Engine nicht auf 16-Bit-PCM konvertieren
-/// (typisch bei einem Float-Mic, dessen Mixformat die Engine nicht auf 16-Bit-PCM
-/// abbildet), liefert der Recorder das Geraete-Mixformat. Ein
-/// <see cref="AudioResampler"/> (MediaFoundation) wandelt dann wie bisher auf das
-/// Zielformat um. Das entspricht der bisherigen Aufnahmekette.</para>
+/// <para><b>Float-Modus:</b> Liefert die Engine das Zielformat nicht als 16-Bit-PCM,
+/// fragt die Quelle sie als 32-Bit-Float im Zielformat an. Die Engine rechnet
+/// Sample-Rate und Kanalzahl selbst; nur die Bitbreite wandelt die Quelle. Das
+/// Signal bleibt stetig - der Resampler verliert dagegen bei jedem Burst seine
+/// Phasenlage und zerreisst das Signal an jeder Paketgrenze.</para>
 ///
-/// <para>Die Quelle startet im Engine-Modus und faellt auf den Resampler
-/// zurueck, wenn die Initialisierung mit dem Zielformat scheitert.
+/// <para><b>Resampler-Modus:</b> Kann die Engine auch kein Float liefern,
+/// liefert der Recorder das Geraete-Mixformat. Ein
+/// <see cref="AudioResampler"/> (MediaFoundation) wandelt dann wie bisher auf das
+/// Zielformat um. Das entspricht der bisherigen Aufnahmekette und ist der
+/// letzte Rueckfall.</para>
+///
+/// <para>Die Quelle startet im Engine-Modus und faellt ueber den Float-Modus auf
+/// den Resampler zurueck, wenn die Initialisierung mit dem Zielformat scheitert.
 /// Datenmenge pro Wandzeit ist bei Loopback mit Leerlauf kein Formatnachweis.
 /// Welcher Weg aktiv ist, steht nach dem Start in
 /// <see cref="ModeLabel"/>.</para>
@@ -40,6 +47,8 @@ internal sealed class AudioRecorderSource : IDisposable
     private BufferedWaveProvider? _mixBuffer;
     private AudioResampler? _resampler;
     private bool _engineMode;
+    // Die Engine liefert 32-Bit-Float im Zielformat; die Bitbreite wandeln wir selbst.
+    private bool _floatMode;
     private bool _disposed;
     private bool _resamplerDiscontinuity;
     private long? _lastAudioActivity;
@@ -64,8 +73,8 @@ internal sealed class AudioRecorderSource : IDisposable
         _engineMode = true;
     }
 
-    /// <summary>"engine" oder "resampler" - welcher Konvertierungsweg aktiv ist.</summary>
-    public string ModeLabel => _engineMode ? "engine" : "resampler";
+    /// <summary>"engine", "engine-float" oder "resampler" - welcher Konvertierungsweg aktiv ist.</summary>
+    public string ModeLabel => _engineMode ? (_floatMode ? "engine-float" : "engine") : "resampler";
 
     /// <summary>Format, das der Recorder liefert.</summary>
     public WaveFormat Format => _recorder.WaveFormat;
@@ -125,8 +134,34 @@ internal sealed class AudioRecorderSource : IDisposable
             FallbackReason = ex;
         }
 
+        // Die Engine liefert das Zielformat nicht. Sie rechnet aber Sample-Rate und
+        // Kanalzahl selbst, wenn sie 32-Bit-Float im Zielformat bekommen soll. Dann
+        // wandelt nur noch die Bitbreite - ohne Phaseversatz, ohne Knacken im Signal.
+        try
+        {
+            try { _recorder.Dispose(); }
+            catch (Exception) { }
+            _recorder = BuildRecorder(_device, _loopback, FloatFormat());
+            _recorder.StartRecording();
+            _floatMode = true;
+            Logger.Info(
+                "format",
+                "recorder_mode",
+                $"Source '{_label}': engine mode with float samples, target format {_targetFormat}, " +
+                $"Latenz {_recorder.LatencyMilliseconds} ms.");
+            return;
+        }
+        catch (Exception ex)
+        {
+            FallbackReason = ex;
+        }
+
         SwitchToFallback("The WASAPI engine could not initialize the target format.");
     }
+
+    /// <summary>Das Zielformat in 32-Bit-Float - die Engine rechnet Rate und Kanalzahl selbst.</summary>
+    private WaveFormat FloatFormat() =>
+        WaveFormat.CreateIeeeFloatWaveFormat(_targetFormat.SampleRate, _targetFormat.Channels);
 
     /// <summary>Beendet die Aufnahme.</summary>
     public void Stop()
@@ -220,6 +255,16 @@ internal sealed class AudioRecorderSource : IDisposable
             const AudioClientBufferFlags badTiming = AudioClientBufferFlags.DataDiscontinuity | AudioClientBufferFlags.TimestampError;
             long? packetTimestamp = _includePacketTimestamp && qpcPosition > 0 && (flags & badTiming) == 0 ? qpcPosition : null;
 
+            if (_floatMode)
+            {
+                // Die Engine liefert 32-Bit-Float im Zielformat; die Bitbreite wandeln wir selbst.
+                var pcm = FloatToPcm16(buffer);
+                if (pcm.Length == 0) return;
+                ReportAudioActivity(pcm, capturedAtTicks);
+                _onFrame(pcm, capturedAtTicks, captureLatencyMs, packetTimestamp);
+                return;
+            }
+
             if (_mixBuffer is not null && _resampler is not null)
             {
                 // Resampler-Modus: Geraete-Mixformat -> Zielformat.
@@ -253,6 +298,19 @@ internal sealed class AudioRecorderSource : IDisposable
             if (CaptureFailed is { } onFailure) onFailure(ex);
             else Logger.Error("SIDECAR_UNAVAILABLE", $"Recording error ({_label}): {ex.Message}");
         }
+    }
+
+    /// <summary>Wandelt 32-Bit-Float-Samples in 16-Bit-PCM.</summary>
+    private static byte[] FloatToPcm16(ReadOnlySpan<byte> buffer)
+    {
+        var samples = buffer.Length / 4;
+        var pcm = new byte[samples * 2];
+        for (var i = 0; i < samples; i++)
+        {
+            var value = Math.Clamp(BinaryPrimitives.ReadSingleLittleEndian(buffer.Slice(i * 4)), -1f, 1f);
+            BinaryPrimitives.WriteInt16LittleEndian(pcm.AsSpan(i * 2), (short)(value * short.MaxValue));
+        }
+        return pcm;
     }
 
     private void ReportAudioActivity(ReadOnlySpan<byte> pcm, long capturedAtTicks)

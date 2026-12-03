@@ -254,13 +254,19 @@ internal static class BatchAudioRecorder
     {
         // At most 256 packets, each at most 128 KiB; never block a WASAPI callback on disk I/O.
         private const int MaxPacketBytes = 128 * 1024;
+        // Packets that wait for a device timestamp before the track is anchored.
+        private const int MaxPendingPackets = 8;
         private const long MaxSamples = (uint.MaxValue - 64L) / SampleBytes;
         private readonly Channel<(byte[] Pcm, long Start)> _packets = Channel.CreateBounded<(byte[], long)>(
             new BoundedChannelOptions(256) { SingleReader = true, SingleWriter = true });
         private readonly string _finalPath;
         private readonly string _partialPath;
         private long? _endSample;
-        private long _lastEnqueuedEnd;
+        // The device clock anchors a track, the audio itself defines the positions inside
+        // it. That keeps the file free of holes at the packet boundaries.
+        private readonly List<PendingPacket> _pending = new();
+        private bool _anchored;
+        private long _nextStart;
 
         internal WaveTrack(string directory, string filename, string name, Action<Exception> failed)
         {
@@ -312,26 +318,66 @@ internal static class BatchAudioRecorder
             if (pcm.Length > MaxPacketBytes || pcm.Length % SampleBytes != 0)
                 throw new IOException("Invalid batch PCM packet size.");
 
-            var count = pcm.Length / SampleBytes;
-            var latestStart = ElapsedSamples(epoch, received) - count;
-            // The WASAPI timestamp and Stopwatch are the same QPC clock expressed in different units.
-            // Invalid/resampler timestamps fall back to arrival, preferring continuity across a packet of jitter.
-            var start = latestStart;
-            if (qpc100Ns is > 0)
+            if (!_anchored)
             {
-                var packetStart = (long)Math.Round(qpc100Ns.Value * (SampleRate / (double)TimeSpan.TicksPerSecond)
-                    - epoch * (SampleRate / (double)Stopwatch.Frequency));
-                start = Math.Min(latestStart, packetStart);
+                // The device clock is the only reference that puts the microphone and the
+                // speaker on one timeline, so the first packet with a device timestamp anchors
+                // the track. Until that happens the packets wait for their position.
+                _pending.Add(new PendingPacket(pcm, received, qpc100Ns));
+                if (qpc100Ns is > 0) Anchor(DeviceSample(qpc100Ns.Value, epoch), _pending.Count - 1);
+                else if (_pending.Count >= MaxPendingPackets)
+                    Anchor(ArrivalSample(epoch, _pending[0].Received, _pending[0].Pcm.Length), 0);
+                return;
             }
-            else if (_lastEnqueuedEnd > 0 && latestStart - _lastEnqueuedEnd is >= 0 && latestStart - _lastEnqueuedEnd <= count)
+
+            // The device clock advances a fraction of a sample less per packet than the audio
+            // does. Placing every packet by the clock therefore opens a hole of one sample at
+            // some packet boundaries, which is audible as a click. The audio continues exactly
+            // where the previous packet ended.
+            Write(pcm, _nextStart);
+            _nextStart += pcm.Length / SampleBytes;
+        }
+
+
+        /// <summary>
+        /// Sets the position of the buffered packets: the anchor packet defines the start, the
+        /// packets before it reach back to it and the packets after it continue the audio.
+        /// </summary>
+        private void Anchor(long anchorStart, int anchorIndex)
+        {
+            var starts = new long[_pending.Count];
+            var cursor = anchorStart;
+            for (var i = anchorIndex - 1; i >= 0; i--)
             {
-                start = _lastEnqueuedEnd;
+                cursor -= _pending[i].Pcm.Length / SampleBytes;
+                starts[i] = cursor;
             }
-            _lastEnqueuedEnd = Math.Max(_lastEnqueuedEnd, start + count);
+            var next = anchorStart;
+            for (var i = anchorIndex; i < _pending.Count; i++)
+            {
+                starts[i] = next;
+                next += _pending[i].Pcm.Length / SampleBytes;
+            }
+            for (var i = 0; i < _pending.Count; i++) Write(_pending[i].Pcm, starts[i]);
+            _pending.Clear();
+            _anchored = true;
+            _nextStart = next;
+        }
+
+        private void Write(byte[] pcm, long start)
+        {
             if (!_packets.Writer.TryWrite((pcm, start)))
                 throw new IOException("The batch audio writer cannot keep up with capture.");
         }
 
+        private static long DeviceSample(long qpc100Ns, long epoch) =>
+            (long)Math.Round(qpc100Ns * (SampleRate / (double)TimeSpan.TicksPerSecond)
+                - epoch * (SampleRate / (double)Stopwatch.Frequency));
+
+        private static long ArrivalSample(long epoch, long received, int bytes) =>
+            ElapsedSamples(epoch, received) - bytes / SampleBytes;
+
+        private sealed record PendingPacket(byte[] Pcm, long Received, long? Qpc100Ns);
         internal void Complete(long? endSample)
         {
             _endSample = endSample;

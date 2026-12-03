@@ -45,7 +45,8 @@ internal static class BatchAudioValidation
             Reject<IOException>(() => new BatchAudioRecorder.WaveTrack(directory.FullName, micFileName, "mic", Failed),
                 "A duplicate partial path cannot overwrite the open recording");
 
-            // The packet clock, not delayed callback arrival, aligns both tracks. One packet crosses the epoch.
+            // The device clock anchors both tracks, the audio itself continues without a gap.
+            // One packet crosses the epoch.
             mic.Enqueue(Pcm(32, 111), epoch, Arrived(20), Qpc(-1));
             mic.Enqueue(Pcm(16, 222), epoch, Arrived(55), Qpc(8));
             mic.Enqueue(Pcm(32, 333), epoch, Arrived(60), Qpc(8));
@@ -53,6 +54,28 @@ internal static class BatchAudioValidation
             speaker.Enqueue(Pcm(16, 555), epoch, Arrived(101), qpc100Ns: null);
             partial.Enqueue(Pcm(16, 666), epoch, Arrived(15), Qpc(0));
             Reject<IOException>(() => partial.Enqueue([1], epoch, Arrived(16), Qpc(0)), "Malformed partial sample is rejected");
+
+            // T-536: The device clock advances a fraction of a sample less per packet than the
+            // audio holds. Placing every packet by that clock opened holes and splices in the
+            // recording, which was audible as crackling in the speaker file.
+            var driftName = $"{otherStamp} speaker Clock-Drift.wav";
+            var drift = new BatchAudioRecorder.WaveTrack(directory.FullName, driftName, "speaker", Failed);
+            var deviceClock = Qpc(0);
+            for (var i = 0; i < 40; i++)
+            {
+                drift.Enqueue(Pcm(160, (short)(i + 1)), epoch, Arrived(20 + i * 10), deviceClock);
+                deviceClock += 99957; // Ten milliseconds of device time hold 159.93 samples.
+            }
+            drift.Complete(6400);
+            await drift.Finished;
+            var driftSamples = Read(driftName + ".partial");
+            var seamless = driftSamples.Length >= 6400;
+            for (var i = 0; i < 6400 && seamless; i++)
+            {
+                if (driftSamples[i] == 0) seamless = false; // No hole inside the signal.
+                if (driftSamples[i] != (short)(i / 160 + 1)) seamless = false; // No spliced packet.
+            }
+            check(seamless, "A device clock that drifts against the sample count leaves the recording seamless");
 
             const int length = 2000;
             mic.Complete(length);
@@ -78,13 +101,13 @@ internal static class BatchAudioValidation
             var silentSamples = Read(otherSpeakerFileName + ".partial");
             check(micSamples.Length == length && speakerSamples.Length == length && silentSamples.Length == length,
                 "All selected tracks end on the same sample, including packetless loopback");
-            check(Range(micSamples, 0, 16, 111) && Range(micSamples, 16, 128, 0) && Range(micSamples, 128, 144, 222) &&
-                  Range(micSamples, 144, 160, 333) && Range(micSamples, 160, length, 0),
-                "WAV trims pre-start and overlapped samples and writes leading, interior and trailing gaps correctly");
+            check(Range(micSamples, 0, 16, 111) && Range(micSamples, 16, 32, 222) &&
+                  Range(micSamples, 32, 64, 333) && Range(micSamples, 64, length, 0),
+                "WAV trims pre-start samples and continues the audio without interior gaps");
             check(Range(speakerSamples, 0, 128, 0) && Range(speakerSamples, 128, 144, 444) &&
-                  Range(speakerSamples, 144, 1600, 0) && Range(speakerSamples, 1600, 1616, 555) &&
-                  Range(speakerSamples, 1616, length, 0) && Range(silentSamples, 0, length, 0),
-                "The two tracks share a timestamp, missing QPC falls back to arrival, and silence contains only zero samples");
+                  Range(speakerSamples, 144, 160, 555) && Range(speakerSamples, 160, length, 0) &&
+                  Range(silentSamples, 0, length, 0),
+                "The two tracks share a timestamp, a missing device clock continues the audio, and silence contains only zero samples");
             var partialSamples = Read(otherMicFileName + ".partial");
             Reject<IOException>(() => BatchAudioRecorder.WaveTrack.PublishAll([silent, partial]), "An unclean stop cannot be published");
             check(partialSamples.SequenceEqual(Enumerable.Repeat((short)666, 16)) &&

@@ -65,8 +65,12 @@ Push in den Azure-`PushAudioInputStream` bleiben semantisch identisch.
    konvertiert die WASAPI-Engine selbst. Damit entfallen `BufferedWaveProvider`,
    `MediaFoundationResampler` und `DrainResampled` **im Normalfall**.
    **Der automatische Rueckfallpfad bleibt im Code:** `AudioRecorderSource`
-   faellt auf den MediaFoundation-Resampler zurueck, wenn die Engine das
-   Zielformat nicht liefert; die Quelle meldet dann `ModeLabel = "resampler"`.
+   fragt die Engine zuerst als 32-Bit-Float im Zielformat an und wandelt nur
+   die Bitbreite selbst. Erst wenn auch das scheitert, faellt die Quelle auf den
+   MediaFoundation-Resampler zurueck; die Quelle meldet dann
+   `ModeLabel = "engine-float"` bzw. `ModeLabel = "resampler"`. Der Resampler
+   verliert bei jedem Burst seine Phasenlage und zerreisst das Signal an jeder
+   Paketgrenze - deshalb ist er nur der letzte Rueckfall.
    Der Aufwand entspricht damit der 1,5-Tage-Variante, nicht der 1-Tage-Variante.
 3. **Datenweg.** Der `DataAvailable`-Handler bekommt einen
    `ReadOnlySpan<byte>`, der **nur waehrend des Callbacks** gueltig ist. Die

@@ -9,6 +9,10 @@
 ### Changed
 - The clock in the transcript now defaults to the 24-hour format. A saved 12-hour setting stays as it is.
 
+### Fixed
+- The local recording no longer crackles in the speaker file. The positions of the audio packets were taken from two different clocks at the same time, so the writer dropped and overlapped samples. The device clock now anchors a recording and the audio continues from one packet to the next without a gap.
+- If the WASAPI engine cannot deliver 16-bit PCM, the recording asks it for 32-bit float in the target format and converts the sample width itself. The MediaFoundation resampler is only used as a last resort.
+
 ## v0.3.2 - 2026-12-02
 
 ### Added
