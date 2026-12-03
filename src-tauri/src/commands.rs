@@ -132,6 +132,7 @@ pub async fn start_recording(
     expected_provider: Option<String>,
     expected_mode: Option<String>,
     requested_at_ms: Option<i64>,
+    meeting_title: Option<String>,
 ) -> Result<events::TranscriptStatus, String> {
     let requested_at_ms = requested_at_ms.or_else(|| Some(chrono::Utc::now().timestamp_millis()));
     let gate = app.state::<CaptureStartGate>();
@@ -143,9 +144,12 @@ pub async fn start_recording(
         &state,
         &mut lifecycle,
         None,
-        expected_provider.as_deref(),
-        expected_mode.as_deref(),
+        ExpectedSelection {
+            provider: expected_provider.as_deref(),
+            mode: expected_mode.as_deref(),
+        },
         requested_at_ms,
+        meeting_title.as_deref(),
     )
     .await
 }
@@ -165,17 +169,30 @@ pub(crate) async fn start_recording_for_meeting(
     let Ok(mut lifecycle) = lifecycle.try_lock() else {
         return Ok(false);
     };
+    // The detected meeting carries the title for the recorded file names
+    // (T-534).
+    let title = origin.title.clone();
     start_recording_with_origin(
         app,
         &app.state::<AppState>(),
         &mut lifecycle,
         Some(origin),
-        None,
-        None,
+        ExpectedSelection {
+            provider: None,
+            mode: None,
+        },
         Some(requested_at_ms),
+        title.as_deref(),
     )
     .await?;
     Ok(true)
+}
+
+/// The model the user selected before the start (T-300). A changed
+/// setting aborts the start instead of running a different model.
+struct ExpectedSelection<'a> {
+    provider: Option<&'a str>,
+    mode: Option<&'a str>,
 }
 
 async fn start_recording_with_origin(
@@ -183,9 +200,9 @@ async fn start_recording_with_origin(
     state: &AppState,
     lifecycle: &mut crate::autostart::RecordingLifecycle,
     origin: Option<crate::autostart::MeetingDetectedPayload>,
-    expected_provider: Option<&str>,
-    expected_mode: Option<&str>,
+    expected: ExpectedSelection<'_>,
     requested_at_ms: Option<i64>,
+    meeting_title: Option<&str>,
 ) -> Result<events::TranscriptStatus, String> {
     if app
         .state::<crate::tray::WindowBehavior>()
@@ -204,8 +221,12 @@ async fn start_recording_with_origin(
     let settings::AppConfig { azure, user } = settings::load_app_config()
         .await
         .map_err(|e| e.to_string())?;
-    if expected_provider.is_some_and(|expected| expected != user.transcription.provider.as_str())
-        || expected_mode.is_some_and(|expected| expected != user.transcription.mode.as_str())
+    if expected
+        .provider
+        .is_some_and(|expected| expected != user.transcription.provider.as_str())
+        || expected
+            .mode
+            .is_some_and(|expected| expected != user.transcription.mode.as_str())
     {
         return Err(
             "The saved transcription model changed. Reopen Settings before starting.".into(),
@@ -241,16 +262,11 @@ async fn start_recording_with_origin(
             .await
             .map_err(|err| format!("Cannot open recording folder: {err}"))?;
         let started_at = crate::batch::capture_start(requested_at_ms, chrono::Utc::now())?;
-        let (prefix, recording) =
-            crate::batch::recording_outputs(&root, started_at, &user.transcription)?;
-        let handle = sidecar::start_batch_recorder(
-            app,
-            &user,
-            &root,
-            &prefix,
-            started_at.timestamp_millis(),
-        )
-        .map_err(|e| e.to_string())?;
+        let (files, recording) =
+            crate::batch::recording_outputs(&root, started_at, &user.transcription, meeting_title)?;
+        let handle =
+            sidecar::start_batch_recorder(app, &user, &root, &files, started_at.timestamp_millis())
+                .map_err(|e| e.to_string())?;
         (handle, false, Some(recording))
     } else {
         let options = recording_options(azure, user)?;

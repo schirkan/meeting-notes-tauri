@@ -119,7 +119,7 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   transcription: { mic: true, speaker: true, audioMode: 'dual-mono' },
   autoLanguageDetection: true,
   diarization: true,
-  timeFormat: '12h',
+  timeFormat: '24h',
   devices: {
     micId: null,
     speakerLoopbackId: null
@@ -175,7 +175,7 @@ export function normalizeUserSettings(input: UserSettingsInput | null | undefine
     autoLanguageDetection: input?.autoLanguageDetection !== false,
     diarization: typeof input?.diarization === 'boolean' ? input.diarization
       : input?.diarization?.mic !== false || input?.diarization?.speaker !== false,
-    timeFormat: input?.timeFormat === '24h' ? '24h' : '12h',
+    timeFormat: input?.timeFormat === '12h' ? '12h' : '24h',
     devices: {
       micId: input?.devices?.micId ?? DEFAULT_USER_SETTINGS.devices.micId,
       speakerLoopbackId: input?.devices?.speakerLoopbackId ?? DEFAULT_USER_SETTINGS.devices.speakerLoopbackId

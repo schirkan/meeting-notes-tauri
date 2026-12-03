@@ -1,7 +1,7 @@
 # Spezifikation v0.3 - Meeting Notes
 
 Stand: 01.12.2026
-Status: Die folgenden Anforderungen beschreiben [v0.3.2](https://github.com/schirkan/meeting-notes-tauri/releases/tag/v0.3.2), einschliesslich lokaler WAV-Aufnahme, Dateitranskription mit Proxy-Diagnose, experimentellem Windows SAPI und Web Speech, der Kostenuebersicht pro Modell, des Web-Speech-Neustarts nach Fehlern, der automatischen Meeting-Titel aus dem Fenstertitel, der zweiten Toolbar auf der Transkriptseite mit nativem Speichern-Dialog, des nur bei Bedarf sichtbaren Sprecherlabels, des 12-/24-Stunden-Zeitformats und des Transkript-Dateinamens aus Zeitstempel und Meeting-Titel. App und Sidecar erfordern gemeinsam Protokoll 2.0.0. Offene Abnahmen stehen in den Einzel-Specs.
+Status: Die folgenden Anforderungen beschreiben [v0.3.2](https://github.com/schirkan/meeting-notes-tauri/releases/tag/v0.3.2) und die seitdem umgesetzten Erweiterungen: WAV-Dateinamen aus Zeitstempel, Audioquelle und Meeting-Titel ohne GUID, eine Ladeanzeige bei Dateiauswahl und Transkription sowie die 24-Stunden-Uhr als Voreinstellung. Weiterhin enthalten: lokale WAV-Aufnahme, Dateitranskription mit Proxy-Diagnose, experimentelles Windows SAPI und Web Speech, die Kostenuebersicht pro Modell, der Web-Speech-Neustart nach Fehlern, die automatischen Meeting-Titel aus dem Fenstertitel, die zweite Toolbar auf der Transkriptseite mit nativem Speichern-Dialog, das nur bei Bedarf sichtbare Sprecherlabel und das 12-/24-Stunden-Zeitformat. App und Sidecar erfordern gemeinsam Protokoll 2.0.0. Offene Abnahmen stehen in den Einzel-Specs.
 
 Nutzerabnahme vom 28.11.2026: Azure-Speech-Live-Aufnahme unter 5 s im Praxistest ([T-500](./specs/T-500-qualitaetssicherung-und-akzeptanztests.md)); P95 und der 100-Chunks-Report sind nicht nachgewiesen ([T-502](./specs/T-502-latency-messung.md)). Auf frischem Windows 11 mit WebView2 ohne installierte .NET-Runtime wurden App-Start, Settings ohne Azure-Config, Config neben der EXE und verstaendliche Netzwerk-/Proxyfehler manuell bestaetigt ([T-510](./specs/T-510-clean-machine-deployment-windows-11.md)).
 
@@ -20,11 +20,11 @@ Diese Spezifikation ist die **Windows-Variante** von `../meeting-notes/SPEC-v0.1
 
 ---
 
-## Stand der Specs (Abgleich 2.12.2026)
+## Stand der Specs (Abgleich 3.12.2026)
 
 Die Checkboxen wurden gegen den **Code** geprueft, nicht gegen den Spec-Status:
 jeder abgehakte Punkt traegt den Beleg im Klartext (`Beleg: …`), jeder offene
-Punkt nennt den konkreten Grund (`- **offen**: …`). Ergebnis: **55 Specs** als
+Punkt nennt den konkreten Grund (`- **offen**: …`). Ergebnis: **58 Specs** als
 `umgesetzt` bzw. `teils umgesetzt` markiert, **22 offene Punkte in 13 Specs**.
 Vorher waren ueber 70 Checkboxen offen, obwohl die Funktion ueberwiegend fertig
 und verifiziert war - die Specs sind jetzt mit dem Stand der Implementierung
@@ -177,6 +177,9 @@ Eine portable, unsignierte Windows-Anwendung fuer Live-Transkripte und lokale Au
 - Die Transkriptseite hat eine zweite Toolbar unter dem Kopf: Titel links, Timer in der Mitte, Copy, Export, Clear und Speakers rechts. Der Kopf selbst traegt keine Transkriptaktionen und keinen Timer - auch nicht auf der Startseite; dort gibt es keine zweite Toolbar. Siehe [T-530](./specs/T-530-automatische-meeting-titel-erkennung.md).
 - Unter **Settings > General** waehlt **Time format** zwischen 12 Stunden (AM/PM) und 24 Stunden; die Uhrzeit im Transkript folgt der Einstellung. Der Markdown-Export schreibt `<yyyy-MM-dd> <hhmmss> <Titel>.md`; der Titel ist fuer Windows bereinigt (keine unzulaessigen Zeichen, keine reservierten Geraetenamen, hoechstens 60 Zeichen). Derselbe Name ist die Vorgabe im Speichern-Dialog des Export-Knopfes. Siehe [T-532](./specs/T-532-zeitformat-und-transkript-dateiname.md).
 - Die Dateitranskription nutzt den gesetzten Proxy nachweislich (CONNECT mit Zugangsdaten); ein Abweis mit 407 wird als solcher gemeldet. **Test connection** ist auch im Dateimodus sichtbar und prueft dort den Ressourcen-Endpunkt der Fast Transcription. Siehe [T-533](./specs/T-533-proxy-diagnose-fuer-dateitranskription.md).
+- Die lokal gespeicherten WAV-Dateien tragen `<yyyy-MM-dd> <hhmmss> <audio source> <meeting title>.wav` - ohne GUID; Rust vergibt den Namen und uebergibt ihn dem Sidecar. Siehe [T-534](./specs/T-534-wav-dateiname-ohne-guid.md).
+- Beim Auswaehlen einer WAV und waehrend der Transkription zeigt die Dateitranskription eine Ladeanzeige. Siehe [T-535](./specs/T-535-ladeanzeige-bei-dateiauswahl-und-transkription.md).
+- Die Transkriptuhr zeigt standardmaessig die 24-Stunden-Uhr; eine gespeicherte 12-Stunden-Einstellung bleibt erhalten. Siehe [T-536](./specs/T-536-24-stunden-uhr-als-voreinstellung.md).
 - Nach einem Sidecar-Crash kann der Nutzer mit **Start** eine neue Sitzung beginnen, ohne die App neu zu starten. Kein automatischer Reconnect; das alte Transkript bleibt bis zum manuellen Start erhalten. Veraltete Prozess-Events/Timeouts werden ignoriert und absichtliches Stoppen meldet keinen Crash.
 - **Transcription** im Settings-Dialog enthaelt Auto-Start, Auto-Stop und den automatischen Markdown-Export mit optionalem Pfad und nativem Ordner-Picker. Leer bedeutet Anwendungsverzeichnis. Die Fensteroptionen stehen unter **General**.
 - Die initiale Fenstergroesse ist 950 x 650 logische Pixel; das Fenster bleibt skalierbar.
@@ -378,6 +381,9 @@ generierte Uebersicht im Abschnitt **Stand der Specs** fasst offene Punkte zusam
 - [T-531: Sprecherauswahl und Sprecherlabel nur mit Information](./specs/T-531-sprecherauswahl-und-sprecherlabel.md)
 - [T-532: Zeitformat und Meeting-Titel im Transkript-Dateinamen](./specs/T-532-zeitformat-und-transkript-dateiname.md)
 - [T-533: Proxy-Diagnose fuer die Dateitranskription](./specs/T-533-proxy-diagnose-fuer-dateitranskription.md)
+- [T-534: WAV-Dateiname ohne GUID](./specs/T-534-wav-dateiname-ohne-guid.md)
+- [T-535: Ladeanzeige bei Dateiauswahl und Transkription](./specs/T-535-ladeanzeige-bei-dateiauswahl-und-transkription.md)
+- [T-536: 24-Stunden-Uhr als Voreinstellung](./specs/T-536-24-stunden-uhr-als-voreinstellung.md)
 
 ### Qualitaet, Build und Release
 - [T-500: Qualitaetssicherung und Akzeptanz](./specs/T-500-qualitaetssicherung-und-akzeptanztests.md)

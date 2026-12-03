@@ -318,7 +318,7 @@ pub fn start_batch_recorder<R: Runtime>(
     app: &AppHandle<R>,
     user: &crate::settings::UserSettings,
     directory: &Path,
-    prefix: &str,
+    files: &crate::batch::RecordingFiles,
     start_ms: i64,
 ) -> Result<SidecarHandle, SidecarError> {
     let exe = resolve_sidecar_path(app)?;
@@ -331,14 +331,17 @@ pub fn start_batch_recorder<R: Runtime>(
                 .to_str()
                 .ok_or_else(|| SidecarError::Spawn("Invalid recording directory.".into()))?,
         ])
-        .args([
-            "--recording-prefix",
-            prefix,
-            "--recording-start-unix-ms",
-            &start_ms.to_string(),
-        ])
+        .args(["--recording-start-unix-ms", &start_ms.to_string()])
         .args(source_arguments(&user.transcription))
         .env("MEETING_NOTES_SPEECH_KEY", "");
+    // The file names carry the timestamp, the audio source and the meeting
+    // title (T-534).
+    if let Some(name) = files.mic.as_deref() {
+        command = command.args(["--recording-mic-file", name]);
+    }
+    if let Some(name) = files.speaker.as_deref() {
+        command = command.args(["--recording-speaker-file", name]);
+    }
     if let Some(id) = user.devices.mic_id.as_deref() {
         command = command.args(["--mic-device-id", id]);
     }

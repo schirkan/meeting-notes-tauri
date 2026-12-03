@@ -46,10 +46,10 @@ async function compileAndImport() {
 
 const { contract, utils, speakers, markdown, timeFormat } = await compileAndImport()
 
-test('the time format defaults to the 12-hour clock and keeps an explicit 24-hour clock', () => {
-  assert.equal(contract.DEFAULT_USER_SETTINGS.timeFormat, '12h')
+test('the time format defaults to the 24-hour clock and keeps an explicit 12-hour clock', () => {
+  assert.equal(contract.DEFAULT_USER_SETTINGS.timeFormat, '24h')
   for (const input of [null, undefined, {}, { timeFormat: null }, { timeFormat: 'hour' }]) {
-    assert.equal(contract.normalizeUserSettings(input).timeFormat, '12h')
+    assert.equal(contract.normalizeUserSettings(input).timeFormat, '24h')
   }
   assert.equal(contract.normalizeUserSettings({ timeFormat: '24h' }).timeFormat, '24h')
   assert.equal(contract.normalizeUserSettings({ timeFormat: '12h' }).timeFormat, '12h')

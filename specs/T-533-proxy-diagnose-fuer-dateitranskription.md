@@ -38,9 +38,9 @@ kann die Firmenrichtlinie nicht aendern.
 - Live und Datei nutzen verschiedene Endpunkte (Region bzw. Ressource). Beide Wege sind einzeln pruefbar; ein gemeinsamer Pfad ist bewusst nicht gebaut.
 
 ## Verifikation
-- `npm run test:sidecar` - 799 Sidecar-Assertions gegen die Quellen, darunter die sieben neuen fuer den Proxy-Weg der Dateitranskription; 812 gegen das publizierte Binary
-- `cargo test` - 70 Rust-Tests fuer die Diagnose
-- `npm run test:unit` - 156 Node- und UI-Tests, darunter "the connection test is also available in the file mode and checks the resource endpoint"
+- `npm run test:sidecar` - 800 Sidecar-Assertions gegen die Quellen, darunter die sieben neuen fuer den Proxy-Weg der Dateitranskription; 812 gegen das publizierte Binary
+- `cargo test` - 71 Rust-Tests fuer die Diagnose
+- `npm run test:unit` - 158 Node- und UI-Tests, darunter "the connection test is also available in the file mode and checks the resource endpoint"
 - `npm run typecheck`, `npm run lint`, `cargo fmt --check`, `cargo clippy -- -D warnings`, `dotnet format --verify-no-changes`, `npm run check:specs`
 
 Nachschlag vom 02.12.2026: `npm run verify` ist gruen (Typecheck, 156 Node-/UI-Tests, 799 C#-Assertions, Spec-Konsistenz).

@@ -71,14 +71,24 @@ Sprecherlabel weg und die Sprecherauswahl ist deaktiviert. Siehe
 - Automatischer Markdown-Export ist standardmaessig aktiv; Datei und Clipboard
   nutzen denselben Builder mit YAML-Frontmatter. Der Dateiname lautet
   `<yyyy-MM-dd> <hhmmss> <Titel>.md` (Windows-sicherer Titel), das Zeitformat
-  der Transkriptuhr wird unter **Settings > General** gewählt. Siehe
-  [T-506](./specs/T-506-transkript-markdown-export-und-frontmatter.md) und
-  [T-532](./specs/T-532-zeitformat-und-transkript-dateiname.md).
+  der Transkriptuhr wird unter **Settings > General** gewählt (Voreinstellung
+  24 Stunden). Siehe
+  [T-506](./specs/T-506-transkript-markdown-export-und-frontmatter.md),
+  [T-532](./specs/T-532-zeitformat-und-transkript-dateiname.md) und
+  [T-536](./specs/T-536-24-stunden-uhr-als-voreinstellung.md).
+- Die lokal gespeicherten WAV-Dateien tragen denselben Zeitstempel wie der
+  Markdown-Export plus Audioquelle und Meeting-Titel:
+  `<yyyy-MM-dd> <hhmmss> mic <Titel>.wav`. Eine GUID im Dateinamen gibt es
+  nicht mehr; Rust vergibt den Namen und übergibt ihn dem Sidecar. Siehe
+  [T-534](./specs/T-534-wav-dateiname-ohne-guid.md).
+- Die Dateitranskription zeigt beim Auswählen einer WAV und während der
+  Transkription eine Ladeanzeige. Siehe
+  [T-535](./specs/T-535-ladeanzeige-bei-dateiauswahl-und-transkription.md).
 - HTTPS- und native Speech/WSS-Diagnose sind getrennte Pruefungen mit aktiver
   TLS-Zertifikatsvalidierung. Der native Firmenproxy-Pfad ist erfolgreich abgenommen;
   kein eigener WSS-Workaround erforderlich. Siehe [T-304](./specs/T-304-connectivity-diagnose-in-rust.md)
   und [T-306](./specs/T-306-proxy-aware-azure-transport.md).
-- Die Sidecar-Logik hat einen eigenen C#-Validierungslauf: 799 Assertions gegen
+- Die Sidecar-Logik hat einen eigenen C#-Validierungslauf: 800 Assertions gegen
   die Quellen und 812 gegen das publizierte, getrimmte Single-File-Binary. Er
   laeuft in der CI und vor jeder Veroeffentlichung; nur die Mikrofon-Sitzungsproben
   brauchen echte Hardware und werden ohne Capture-Endpoint uebersprungen.

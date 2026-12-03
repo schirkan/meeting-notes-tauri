@@ -23,7 +23,8 @@ internal static class BatchAudioRecorder
             capabilities = new[] { "batch_recording" }
         });
 
-        string directory, prefix;
+        string directory;
+        string? micFile, speakerFile;
         long startUnixMs;
         TranscriptionSettings selected;
         try
@@ -37,7 +38,18 @@ internal static class BatchAudioRecorder
                 throw new ArgumentException("Select at least one audio source for batch recording.");
             if (!Directory.Exists(directory))
                 throw new ArgumentException("The batch recording directory must already exist.");
-            prefix = ParseRecordingPrefix(args.GetValueOrDefault("--recording-prefix"));
+            // The file names carry the timestamp, the audio source and the
+            // meeting title (T-534). One name per recorded source.
+            micFile = ParseRecordingFileName(args.GetValueOrDefault("--recording-mic-file"));
+            speakerFile = ParseRecordingFileName(args.GetValueOrDefault("--recording-speaker-file"));
+            if (selected.Mic && micFile is null)
+                throw new ArgumentException("The microphone recording needs a file name (--recording-mic-file).");
+            if (!selected.Mic && micFile is not null)
+                throw new ArgumentException("A microphone file name was given, but the microphone is not recorded.");
+            if (selected.Speaker && speakerFile is null)
+                throw new ArgumentException("The speaker recording needs a file name (--recording-speaker-file).");
+            if (!selected.Speaker && speakerFile is not null)
+                throw new ArgumentException("A speaker file name was given, but the speaker is not recorded.");
             if (!long.TryParse(args.GetValueOrDefault("--recording-start-unix-ms"), NumberStyles.None,
                 CultureInfo.InvariantCulture, out startUnixMs))
                 throw new ArgumentException("--recording-start-unix-ms requires a UTC epoch timestamp in milliseconds.");
@@ -107,9 +119,9 @@ internal static class BatchAudioRecorder
                 ?? throw new InvalidOperationException("No speaker device for loopback found.") : null;
             long? endSample = null;
 
-            void AddTrack(string name, MMDevice device, bool loopback)
+            void AddTrack(string name, string fileName, MMDevice device, bool loopback)
             {
-                var track = new WaveTrack(directory, prefix, name, Stop);
+                var track = new WaveTrack(directory, fileName, name, Stop);
                 tracks.Add(track);
                 var recorder = AudioRecorderSource.Create(device, loopback, Format, name, includePacketTimestamp: true,
                     (pcm, received, _, qpc) =>
@@ -126,8 +138,8 @@ internal static class BatchAudioRecorder
             try
             {
                 if (stop.Task.IsCompleted) throw new IOException("Batch recording was stopped before capture started.");
-                if (mic is not null) AddTrack("mic", mic, loopback: false);
-                if (speaker is not null) AddTrack("speaker", speaker, loopback: true);
+                if (mic is not null) AddTrack("mic", micFile!, mic, loopback: false);
+                if (speaker is not null) AddTrack("speaker", speakerFile!, speaker, loopback: true);
                 foreach (var recorder in recorders)
                 {
                     if (stop.Task.IsCompleted) break;
@@ -208,15 +220,23 @@ internal static class BatchAudioRecorder
         }
     }
 
-    internal static string ParseRecordingPrefix(string? prefix)
+    /// <summary>
+    /// Validates the file name of a recorded WAV (T-534). The name carries the
+    /// timestamp, the audio source and the meeting title; the directory comes
+    /// from --record-batch.
+    /// </summary>
+    internal static string? ParseRecordingFileName(string? name)
     {
-        const int timestampLength = 19; // yyyyMMddTHHmmssfffZ
-        if (prefix is null || prefix.Length != timestampLength + 1 + 36 || prefix[timestampLength] != '-' ||
-            !DateTime.TryParseExact(prefix.AsSpan(0, timestampLength), "yyyyMMdd'T'HHmmssfff'Z'",
-                CultureInfo.InvariantCulture, DateTimeStyles.None, out _) ||
-            !Guid.TryParseExact(prefix.AsSpan(timestampLength + 1), "D", out _))
-            throw new ArgumentException("--recording-prefix requires yyyyMMddTHHmmssfffZ-<UUID>.");
-        return prefix;
+        if (string.IsNullOrWhiteSpace(name)) return null;
+        if (name.Length > 120)
+            throw new ArgumentException("The recording file name is too long.");
+        if (!name.EndsWith(".wav", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("A recording file name must end with .wav.");
+        if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            throw new ArgumentException("The recording file name contains invalid characters.");
+        if (string.IsNullOrWhiteSpace(Path.GetFileNameWithoutExtension(name)))
+            throw new ArgumentException("The recording file name needs a name in front of .wav.");
+        return name;
     }
 
     internal static long CaptureEpoch(long startUnixMs, long nowUnixMs, long nowTicks)
@@ -242,9 +262,8 @@ internal static class BatchAudioRecorder
         private long? _endSample;
         private long _lastEnqueuedEnd;
 
-        internal WaveTrack(string directory, string prefix, string name, Action<Exception> failed)
+        internal WaveTrack(string directory, string filename, string name, Action<Exception> failed)
         {
-            var filename = $"{prefix}-{name}.wav";
             _finalPath = Path.Combine(directory, filename);
             _partialPath = _finalPath + ".partial";
             var stream = new FileStream(_partialPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read);

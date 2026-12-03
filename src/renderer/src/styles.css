@@ -343,3 +343,12 @@ input[type="checkbox"] { width: 14px; height: 14px; min-height: 14px; padding: 0
   .about-content img { width: 96px; height: 96px; }
   .debug-summary { padding: 0 10px; }
 }
+
+/* T-535: Ladeanzeige fuer Dateiauswahl und Transkription. */
+.spinner { display: inline-block; width: 13px; height: 13px; margin-right: 7px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spinner-rotate .8s linear infinite; vertical-align: -2px; }
+@keyframes spinner-rotate { to { transform: rotate(360deg); } }
+.home-busy-hint { display: inline-flex; align-items: center; color: var(--muted); font-size: 12px; }
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation: spinner-pulse 1.6s ease-in-out infinite; }
+  @keyframes spinner-pulse { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
+}

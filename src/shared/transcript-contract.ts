@@ -125,7 +125,8 @@ export interface TranscriptApi {
   toggleDevtools: () => Promise<void>
   openRepository: () => Promise<void>
   openAzurePricing: () => Promise<void>
-  start: (expectedProvider: TranscriptProvider | 'unsupported', expectedMode: TranscriptionMode, requestedAtMs: number) => Promise<TranscriptStatus>
+  /** The meeting title names the recorded WAV files (T-534). */
+  start: (expectedProvider: TranscriptProvider | 'unsupported', expectedMode: TranscriptionMode, requestedAtMs: number, meetingTitle?: string) => Promise<TranscriptStatus>
   pickBatchAudio: () => Promise<string | null>
   inspectBatchAudio: (path: string) => Promise<BatchAudioInspection>
   transcribeBatchAudio: (tracks: BatchAudioTrack[], expectedProvider: Exclude<TranscriptProvider, 'web-speech'>, expectedModel?: AzureSpeechModel) => Promise<TranscriptSegment[]>

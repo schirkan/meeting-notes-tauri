@@ -35,7 +35,13 @@ pub async fn pick_batch_audio(app: AppHandle) -> Result<Option<String>, String> 
         .transpose()
 }
 
-const RECORDING_STAMP: &str = "%Y%m%dT%H%M%S%3fZ";
+/// File names of the recorded WAVs (T-534). The sidecar writes exactly
+/// these names into the recording directory.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct RecordingFiles {
+    pub(crate) mic: Option<String>,
+    pub(crate) speaker: Option<String>,
+}
 
 pub(crate) fn capture_start(
     requested_ms: Option<i64>,
@@ -54,22 +60,103 @@ pub(crate) fn recording_outputs(
     root: &Path,
     start: DateTime<Utc>,
     sources: &settings::TranscriptionSettings,
-) -> Result<(String, BatchRecording), String> {
+    title: Option<&str>,
+) -> Result<(RecordingFiles, BatchRecording), String> {
     if !sources.mic && !sources.speaker {
         return Err("Select at least one audio source.".into());
     }
-    let prefix = format!("{}-{}", start.format(RECORDING_STAMP), uuid::Uuid::new_v4());
-    let path = |source: &str| {
-        root.join(format!("{prefix}-{source}.wav"))
-            .to_string_lossy()
-            .into_owned()
-    };
-    let recording = BatchRecording {
+    let mut files = RecordingFiles::default();
+    let mut recording = BatchRecording {
         started_at: start.to_rfc3339(),
-        mic_path: sources.mic.then(|| path("mic")),
-        speaker_path: sources.speaker.then(|| path("speaker")),
+        mic_path: None,
+        speaker_path: None,
     };
-    Ok((prefix, recording))
+    for (source, enabled) in [("mic", sources.mic), ("speaker", sources.speaker)] {
+        if !enabled {
+            continue;
+        }
+        let (name, path) = unique_recording_file(root, start, source, title)?;
+        let path = path.to_string_lossy().into_owned();
+        match source {
+            "mic" => {
+                files.mic = Some(name);
+                recording.mic_path = Some(path);
+            }
+            _ => {
+                files.speaker = Some(name);
+                recording.speaker_path = Some(path);
+            }
+        }
+    }
+    Ok((files, recording))
+}
+
+/// Local timestamp of a recorded WAV: `yyyy-MM-dd hhmmss` (T-534). The same
+/// shape as the Markdown export, so both files of a meeting sort together.
+pub(crate) fn recording_file_stamp(start: DateTime<Utc>) -> String {
+    settings::transcript_file_stamp(start.with_timezone(&chrono::Local))
+}
+
+/// File name of a recorded WAV (T-534): `<yyyy-MM-dd> <hhmmss> <source>
+/// <title>.wav`. Without a meeting title the name ends after the source.
+pub(crate) fn recording_file_name(
+    start: DateTime<Utc>,
+    source: &str,
+    title: Option<&str>,
+) -> String {
+    let stamp = recording_file_stamp(start);
+    let title = settings::file_name_title(title);
+    if title.is_empty() {
+        format!("{stamp} {source}.wav")
+    } else {
+        format!("{stamp} {source} {title}.wav")
+    }
+}
+
+/// File name that is still free in the recording directory (T-534). A second
+/// recording within the same second gets a counter instead of a GUID.
+fn unique_recording_file(
+    root: &Path,
+    start: DateTime<Utc>,
+    source: &str,
+    title: Option<&str>,
+) -> Result<(String, PathBuf), String> {
+    let base = recording_file_name(start, source, title);
+    let name = next_free_name(root, source, &base);
+    let path = root.join(&name);
+    Ok((name, path))
+}
+
+/// Keeps the file names of two recordings apart (T-534): the last name of a
+/// source is never reused, and names that exist on disk are skipped.
+fn next_free_name(root: &Path, source: &str, base: &str) -> String {
+    static ISSUED: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
+    let mut issued = ISSUED.lock().unwrap_or_else(|error| error.into_inner());
+    let stem = base.trim_end_matches(".wav");
+    let previous = issued
+        .iter()
+        .find(|(name, _)| name == source)
+        .map(|(_, last)| last.clone())
+        .unwrap_or_default();
+    for attempt in 1..=100 {
+        let candidate = if attempt == 1 {
+            base.to_string()
+        } else {
+            format!("{stem}-{attempt}.wav")
+        };
+        if candidate == previous {
+            continue;
+        }
+        if root.join(&candidate).exists() || root.join(format!("{candidate}.partial")).exists() {
+            continue;
+        }
+        match issued.iter_mut().find(|(name, _)| name == source) {
+            Some(entry) => entry.1 = candidate.clone(),
+            None => issued.push((source.to_string(), candidate.clone())),
+        }
+        return candidate;
+    }
+    base.to_string()
 }
 
 pub(crate) fn recording_files_complete(recording: &BatchRecording) -> bool {
@@ -97,15 +184,23 @@ impl RecordingSource {
     }
 }
 
+/// Start time from the name of a recorded WAV (T-534): the local
+/// timestamp `yyyy-MM-dd hhmmss` in front of the audio source.
 fn filename_start(path: &Path) -> Option<DateTime<Utc>> {
-    let (stamp, rest) = path.file_stem()?.to_str()?.split_once('-')?;
-    let (id, source) = rest.rsplit_once('-')?;
-    if !matches!(source, "mic" | "speaker") || uuid::Uuid::parse_str(id).is_err() {
+    let stem = path.file_stem()?.to_str()?;
+    let mut parts = stem.split(' ');
+    let date = parts.next()?;
+    let time = parts.next()?;
+    let source = parts.next()?;
+    if !matches!(source, "mic" | "speaker") {
         return None;
     }
-    chrono::NaiveDateTime::parse_from_str(stamp, RECORDING_STAMP)
-        .ok()
-        .map(|t| t.and_utc())
+    let local =
+        chrono::NaiveDateTime::parse_from_str(&format!("{date} {time}"), "%Y-%m-%d %H%M%S").ok()?;
+    local
+        .and_local_timezone(chrono::Local)
+        .earliest()
+        .map(|value| value.with_timezone(&Utc))
 }
 
 async fn wav_metadata(path: &Path) -> Result<std::fs::Metadata, String> {
@@ -549,6 +644,29 @@ mod tests {
         assert!(!invalid.mic);
     }
 
+    #[test]
+    fn the_recording_file_name_carries_the_timestamp_the_source_and_the_title() {
+        let start = DateTime::from_timestamp_millis(1_700_000_000_000).unwrap();
+        let name = recording_file_name(start, "mic", Some("Sprint Review"));
+        assert!(name.ends_with(" mic Sprint-Review.wav"), "{name}");
+        assert_eq!(
+            name,
+            format!("{} mic Sprint-Review.wav", recording_file_stamp(start))
+        );
+        // Without a title the name ends after the source (T-534).
+        let without = recording_file_name(start, "speaker", None);
+        assert_eq!(
+            without,
+            format!("{} speaker.wav", recording_file_stamp(start))
+        );
+        // The title is Windows-safe (T-534).
+        let unsafe_title = recording_file_name(start, "mic", Some("Q3/Q4: review"));
+        assert_eq!(
+            unsafe_title,
+            format!("{} mic Q3-Q4--review.wav", recording_file_stamp(start))
+        );
+    }
+
     #[tokio::test]
     async fn produces_distinct_wav_names_and_validates_both_tracks() {
         let root =
@@ -558,15 +676,26 @@ mod tests {
         let start = capture_start(Some(now.timestamp_millis() - 2345), now).unwrap();
         assert!(capture_start(Some(now.timestamp_millis() - 60_001), now).is_err());
         let settings = settings::TranscriptionSettings::default();
-        let (prefix, recorded) = recording_outputs(&root, start, &settings).unwrap();
-        assert_ne!(
-            prefix,
-            recording_outputs(&root, start, &settings).unwrap().0
-        );
+        let (files, recorded) =
+            recording_outputs(&root, start, &settings, Some("Sprint Review")).unwrap();
+        let mic_name = files.mic.clone().unwrap();
+        assert!(mic_name.ends_with(" mic Sprint-Review.wav"), "{mic_name}");
+        // A second recording in the same second does not overwrite the first
+        // file (T-534).
+        let (second, _) =
+            recording_outputs(&root, start, &settings, Some("Sprint Review")).unwrap();
+        assert_ne!(mic_name, second.mic.clone().unwrap());
+        assert!(second.mic.unwrap().ends_with("-2.wav"));
         let mic = PathBuf::from(recorded.mic_path.as_ref().unwrap());
         let speaker = PathBuf::from(recorded.speaker_path.as_ref().unwrap());
-        assert_eq!(filename_start(&mic), Some(start));
-        assert_eq!(filename_start(&speaker), Some(start));
+        assert_eq!(
+            filename_start(&mic).map(recording_file_stamp),
+            Some(recording_file_stamp(start))
+        );
+        assert_eq!(
+            filename_start(&speaker).map(recording_file_stamp),
+            Some(recording_file_stamp(start))
+        );
         assert_eq!(filename_start(Path::new("other.wav")), None);
         let mut tracks = vec![
             InputTrack {

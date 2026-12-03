@@ -20,7 +20,7 @@ import type {
 import { type ConfigDraft, draftToConfig, isBatchSpeechEndpoint, isConfigComplete, toConfigDraft } from './config-utils'
 import type { ConnectivityResult } from './components/ConnectivityDialog'
 import { canUseWebSpeech, WebSpeechSession } from './web-speech'
-import { batchTracks, earliestTrackStart, slotsFromRecording, type BatchAudioSlots } from './batch-audio'
+import { batchTracks, earliestTrackStart, slotsFromRecording, type BatchAction, type BatchAudioSlots } from './batch-audio'
 
 function errorDetail(error: unknown, fallback: string): string {
   if (error instanceof Error) return error.message || fallback
@@ -113,7 +113,7 @@ export function useAppState(aboutOpen: boolean) {
   const [batchAudioSlots, setBatchAudioSlots] = useState<BatchAudioSlots>({})
   const fileDefaults = fileTranscriptionDefaults(settings)
   const [batchTranscriptStart, setBatchTranscriptStart] = useState<string | undefined>()
-  const [batchAction, setBatchAction] = useState<'pick' | 'transcribe' | null>(null)
+  const [batchAction, setBatchAction] = useState<BatchAction | null>(null)
   const lastCompletedRecordingRef = useRef<string | null>(null)
   const batchPendingRef = useRef(false)
   const startPendingRef = useRef(false)
@@ -639,7 +639,8 @@ export function useAppState(aboutOpen: boolean) {
       }
       const pendingNative = web ? null : { events: [] as (TranscriptStatus | TranscriptSegment)[] }
       nativeStartRef.current = pendingNative
-      const next = await window.transcriptApi.start(provider ?? 'azure', mode, requestedAtMs)
+      // The meeting title names the recorded WAV files (T-534).
+      const next = await window.transcriptApi.start(provider ?? 'azure', mode, requestedAtMs, meetingTitleRef.current || undefined)
       if (!next.running || !next.startedAt) throw new Error('The service did not confirm a recording start.')
       if (web) {
         reservedWeb = true
@@ -1175,7 +1176,7 @@ export function useAppState(aboutOpen: boolean) {
     if (!canUseBatchAudio()) return
     const generation = recordingGenerationRef.current
     batchPendingRef.current = true
-    setBatchAction('pick')
+    setBatchAction(source === 'mic' ? 'pick-mic' : 'pick-speaker')
     try {
       const path = await window.transcriptApi.pickBatchAudio()
       if (path === null) return

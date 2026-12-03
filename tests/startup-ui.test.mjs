@@ -90,11 +90,12 @@ async function openApp(options) {
         }
         return snapshot
       },
-      start: async (provider, mode, requestedAtMs) => {
+      start: async (provider, mode, requestedAtMs, meetingTitle) => {
         window.lastStartCalled = true
         window.lastStartProvider = provider
         window.lastStartMode = mode
         window.lastStartRequestedAt = requestedAtMs
+        window.lastStartMeetingTitle = meetingTitle
         if (input.deferStart) return new Promise((resolve, reject) => { window.completeStart = resolve; window.rejectStart = reject })
         return window.emitStatus({ running: true, paused: false, startedAt: new Date().toISOString() })
       },
@@ -110,6 +111,7 @@ async function openApp(options) {
       pickBatchAudio: async () => {
         window.batchPickerCalls = (window.batchPickerCalls ?? 0) + 1
         if (window.batchPickerError) throw window.batchPickerError
+        if (input.deferBatchPick && window.batchPickerCalls === 1) await new Promise(resolve => { window.completeBatchPick = resolve })
         return window.batchPickerResult
       },
       inspectBatchAudio: async (path) => {
@@ -2691,18 +2693,54 @@ test('the time format in the settings switches the clock in the transcript', asy
     await emitSegments(page)
     const meta = page.locator('.segment-meta').first()
     await meta.waitFor()
-    // Standard ist die 12-Stunden-Uhr mit AM/PM.
-    assert.match(await meta.innerText(), /02:34:42\sPM/)
+    // Standard ist die 24-Stunden-Uhr ohne AM/PM (T-536).
+    assert.match(await meta.innerText(), /14:34:42/)
+    assert.doesNotMatch(await meta.innerText(), /AM|PM/)
     await page.getByRole('button', { name: 'Open settings dialog' }).click()
     const dialog = page.getByRole('dialog', { name: 'Settings', exact: true })
     const select = dialog.getByRole('combobox', { name: 'Time format' })
-    assert.equal(await select.inputValue(), '12h')
-    await select.selectOption('24h')
+    assert.equal(await select.inputValue(), '24h')
+    await select.selectOption('12h')
     await page.getByRole('button', { name: 'Save', exact: true }).click()
-    await page.waitForFunction(() => window.lastSavedSettings?.timeFormat === '24h')
-    // Die 24-Stunden-Uhr zeigt dieselbe Uhrzeit ohne AM/PM.
-    assert.match(await meta.innerText(), /14:34:42/)
-    assert.doesNotMatch(await meta.innerText(), /AM|PM/)
+    await page.waitForFunction(() => window.lastSavedSettings?.timeFormat === '12h')
+    // Die 12-Stunden-Uhr zeigt dieselbe Uhrzeit mit AM/PM.
+    assert.match(await meta.innerText(), /02:34:42\sPM/)
+  } finally { await page.close() }
+})
+
+test('the file workflow shows a loading animation while a WAV is selected and transcribed', async () => {
+  const wav = 'D:/manual.wav'
+  const page = await openApp({ configState: { exists: true, path: 'test-config', config: validConfig },
+    fileTranscription: { model: 'windows-sapi' }, batchPickerResult: wav,
+    batchInspections: { [wav]: { startedAt: '2026-10-25T02:15:00+01:00', estimated: false } },
+    batchResult: [batchFinal], transcript: { markdownExport: { enabled: false } },
+    deferBatchPick: true, deferBatch: true })
+  try {
+    const form = fileWorkflow(page)
+    // Beim Auswaehlen der Datei laeuft die Ladeanzeige (T-535).
+    await form.getByRole('button', { name: 'Select file for microphone WAV' }).click()
+    await form.getByRole('status', { name: 'Loading the microphone WAV' }).waitFor()
+    await page.evaluate(() => window.completeBatchPick())
+    await form.getByRole('status', { name: 'Loading the microphone WAV' }).waitFor({ state: 'detached' })
+    // Beim Transkribieren laeuft die Ladeanzeige am Hauptknopf (T-535).
+    const transcribe = form.getByRole('button', { name: 'Transcribe', exact: true })
+    await transcribe.click()
+    await form.getByRole('status', { name: 'Transcribing the selected audio' }).waitFor()
+    await page.evaluate(() => window.completeBatch())
+    await form.getByRole('status', { name: 'Transcription in progress' }).waitFor({ state: 'detached' })
+    assert.equal(await page.evaluate(() => window.batchCalls?.length), 1)
+  } finally { await page.close() }
+})
+
+test('the recording start carries the detected meeting title for the WAV file names', async () => {
+  const page = await openApp({ configState: { exists: true, path: 'test-config', config: validConfig } })
+  try {
+    await page.evaluate(() => window.emitMeetingDetected({ processName: 'teams', processId: 1, signal: 'mic', title: 'Sprint Review' }))
+    await page.getByText('Meeting detected: Sprint Review', { exact: false }).waitFor()
+    await page.getByRole('button', { name: 'Start live transcription' }).click()
+    await page.waitForFunction(() => window.lastStartCalled === true)
+    // Der Titel landet beim Start, damit die WAV-Dateien ihn tragen (T-534).
+    assert.equal(await page.evaluate(() => window.lastStartMeetingTitle), 'Sprint Review')
   } finally { await page.close() }
 })
 

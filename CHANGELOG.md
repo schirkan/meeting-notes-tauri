@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- The local recording now writes readable file names: `<yyyy-MM-dd> <hhmmss> <audio source> <meeting title>.wav`. The GUID in the name is gone. Without a detected meeting title the name ends after the source (`2026-12-03 104805 mic.wav`).
+- The file workflow shows a loading animation while a WAV file is selected and while the transcription runs. The animation is announced for screen readers and respects the reduced-motion setting.
+
+### Changed
+- The clock in the transcript now defaults to the 24-hour format. A saved 12-hour setting stays as it is.
+
 ## v0.3.2 - 2026-12-02
 
 ### Added

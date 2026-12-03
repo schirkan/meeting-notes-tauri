@@ -1,9 +1,10 @@
 import type { FileTranscriptionSettings } from '@shared/config-contract'
 import { BATCH_MODELS } from '@shared/speech-models'
 import type { BatchAudioSource } from '@shared/transcript-contract'
-import { BATCH_SOURCES, localTrackStart, localTrackStartChoices, type BatchAudioSlots } from '../batch-audio'
+import { BATCH_SOURCES, localTrackStart, localTrackStartChoices, type BatchAction, type BatchAudioSlots } from '../batch-audio'
 import { Icon } from './Icon'
 import { SpeechLanguageOptions } from './SpeechLanguageOptions'
+import { Spinner } from './Spinner'
 
 const sourceLabels = { mic: 'Microphone', speaker: 'Speaker' }
 
@@ -18,7 +19,7 @@ function diarizationHint(model: FileTranscriptionSettings['model']): string | un
 type BatchAudioPanelProps = {
   slots: BatchAudioSlots
   defaults: FileTranscriptionSettings
-  action: 'pick' | 'transcribe' | null
+  action: BatchAction | null
   disabled: boolean
   onDefaultsChange: (update: Partial<FileTranscriptionSettings>) => void
   onPick: (source: BatchAudioSource) => Promise<void>
@@ -54,7 +55,10 @@ export function BatchAudioPanel(props: BatchAudioPanelProps) {
                   <input readOnly aria-label={`${label} WAV file path`} value={slot?.path ?? ''} title={slot?.path} placeholder="No WAV selected" />
                   {slot && <button type="button" aria-label={`Remove ${label.toLowerCase()} WAV`} title="Clear selection (keeps the file)" onClick={() => props.onClear(source)}><Icon name="close" /></button>}
                 </div>
-                <button type="button" aria-label={`Select file for ${label.toLowerCase()} WAV`} onClick={() => void props.onPick(source)}>Select file</button>
+                <button type="button" aria-label={`Select file for ${label.toLowerCase()} WAV`} onClick={() => void props.onPick(source)}>
+                  {action === `pick-${source}` && <Spinner label={`Loading the ${label.toLowerCase()} WAV`} />}
+                  Select file
+                </button>
               </div>
               <label>
                 {label} start time
@@ -99,10 +103,11 @@ export function BatchAudioPanel(props: BatchAudioPanelProps) {
       </div>
       <div className="home-actions">
         {!hasFiles && <span className="meta" id="transcribe-hint">Select at least one WAV to continue.</span>}
+        {action === 'transcribe' && <span className="home-busy-hint"><Spinner label="Transcription in progress" />Transcribing the selected audio…</span>}
         {native && <button type="button" onClick={() => void props.onCheckModel()} disabled={disabled}>Check model availability</button>}
         <button className="primary-button" type="button" onClick={() => void props.onTranscribe()}
           aria-describedby={!hasFiles ? 'transcribe-hint' : undefined} disabled={disabled || !hasFiles}>
-          {action === 'transcribe' ? 'Transcribing…' : 'Transcribe'}
+          {action === 'transcribe' ? <><Spinner label="Transcribing the selected audio" />Transcribing…</> : 'Transcribe'}
         </button>
       </div>
     </section>

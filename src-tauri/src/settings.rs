@@ -351,10 +351,10 @@ pub struct TranscriptSettings {
 pub enum TimeFormat {
     /// 12-hour clock with an AM/PM suffix.
     #[serde(rename = "12h")]
-    #[default]
     TwelveHour,
     /// 24-hour clock without a suffix.
     #[serde(rename = "24h")]
+    #[default]
     TwentyFourHour,
 }
 
@@ -622,6 +622,25 @@ pub async fn write_transcript_markdown_to(
 /// short enough for the path limit. Without a title the stem stays
 /// "transcript".
 pub(crate) fn transcript_file_stem(title: Option<&str>) -> String {
+    let shortened = file_name_title(title);
+    if shortened.is_empty() {
+        return "transcript".to_string();
+    }
+    // Windows reserves these device names; a file may not carry them, not even
+    // with an extension.
+    let head = shortened.split('.').next().unwrap_or_default();
+    if RESERVED_FILE_STEMS
+        .iter()
+        .any(|reserved| reserved.eq_ignore_ascii_case(head))
+    {
+        return format!("_{shortened}");
+    }
+    shortened
+}
+
+/// Title part of a file name (T-530, T-534): Windows-safe characters, words
+/// joined by dashes, at most 60 characters. Without a title the part is empty.
+pub(crate) fn file_name_title(title: Option<&str>) -> String {
     let cleaned: String = title
         .unwrap_or_default()
         .chars()
@@ -647,18 +666,6 @@ pub(crate) fn transcript_file_stem(title: Option<&str>) -> String {
     let mut shortened: String = slug.chars().take(60).collect();
     while shortened.ends_with('-') || shortened.ends_with('.') || shortened.ends_with(' ') {
         shortened.pop();
-    }
-    if shortened.is_empty() {
-        return "transcript".to_string();
-    }
-    // Windows reserves these device names; a file may not carry them, not even
-    // with an extension.
-    let head = shortened.split('.').next().unwrap_or_default();
-    if RESERVED_FILE_STEMS
-        .iter()
-        .any(|reserved| reserved.eq_ignore_ascii_case(head))
-    {
-        return format!("_{shortened}");
     }
     shortened
 }
@@ -1166,9 +1173,9 @@ mod config_tests {
     }
 
     #[test]
-    fn the_time_format_falls_back_to_the_twelve_hour_clock() {
+    fn the_time_format_falls_back_to_the_twenty_four_hour_clock() {
         let without: UserSettings = serde_json::from_str(r#"{"language":"de-DE"}"#).unwrap();
-        assert_eq!(without.time_format, TimeFormat::TwelveHour);
+        assert_eq!(without.time_format, TimeFormat::TwentyFourHour);
         let explicit: UserSettings = serde_json::from_str(r#"{"timeFormat":"24h"}"#).unwrap();
         assert_eq!(explicit.time_format, TimeFormat::TwentyFourHour);
         let encoded = serde_json::to_string(&explicit).unwrap();
