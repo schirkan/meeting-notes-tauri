@@ -1,16 +1,14 @@
 # Changelog
 
-## Unreleased
+## v0.3.3 - 2026-12-04
 
 ### Added
 - The local recording now writes readable file names: `<yyyy-MM-dd> <hhmmss> <audio source> <meeting title>.wav`. The GUID in the name is gone. Without a detected meeting title the name ends after the source (`2026-12-03 104805 mic.wav`).
 - The file workflow shows a loading animation while a WAV file is selected and while the transcription runs. The animation is announced for screen readers and respects the reduced-motion setting.
+- A running file transcription can be cancelled. While the transcription runs, the file panel offers a **Cancel** button. The sidecar process ends with the run, and the selected WAV files and the previous transcript stay unchanged.
 
 ### Changed
 - The clock in the transcript now defaults to the 24-hour format. A saved 12-hour setting stays as it is.
-
-### Added
-- A running file transcription can be cancelled. While the transcription runs, the file panel offers a **Cancel** button. The sidecar process ends with the run, and the selected WAV files and the previous transcript stay unchanged.
 
 ### Fixed
 - The settings dialog no longer closes when the mouse is pressed inside the dialog and released outside. It now closes only when the mouse is pressed outside.

@@ -22,7 +22,7 @@ Aenderungschronik, historischen Build-Messungen oder Migrationsanleitungen hier 
 
 ## Aktueller Produktstand
 
-- **Meeting Notes**, Release-Stand **0.3.2**, ist eine portable Windows-11-x64-Anwendung
+- **Meeting Notes**, Release-Stand **0.3.3**, ist eine portable Windows-11-x64-Anwendung
   fuer Live-Transkripte. Azure ist Standard; Windows SAPI
   und Web Speech API sind experimentell. Modellmatrix und offene Abnahmen: [T-523](./specs/T-523-native-windows-stt-provider.md).
 - Eine laufende Dateitranskription laesst sich abbrechen; der Sidecar-Prozess endet mit dem Lauf, die WAV-Dateien und das bisherige Transkript bleiben unveraendert. Siehe [T-537](./specs/T-537-dateitranskription-abbrechen.md).
