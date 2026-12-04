@@ -192,6 +192,7 @@ Offene Abnahmen und Messverfahren: [T-500](./specs/T-500-qualitaetssicherung-und
 - Batch-Dateitranskription und lokaler Recorder: `440e6921-7d49-4702-b849-2fb43e36d1f4`.
 - Release v0.3.1 mit Nachweis der veroeffentlichten Assets: `e2658074-6db3-4787-8c3c-f06accb97481`.
 - Release v0.3.2 mit Nachweis der veroeffentlichten Assets: `6f7939b9-eabb-43a6-b003-7edf5fe2f3f2`.
+- Release v0.3.3 mit Nachweis der veroeffentlichten Assets: `d54e1d1b-9f30-4006-a1b1-24a4339a3285`.
 - Unabhaengiger Batch-Dateidialog, zeitgestempelte WAVs und Vorbelegung nach Stop: `1e4f4251-fa49-4649-8fa0-2a8aaafef632`.
 - Knacken im lokalen Recording (Speaker-Loopback) behoben: `2154c490-0f6f-4171-9637-46f3571f4575`.
 - Dateitranskription abbrechen und Dialog-Schliessen korrigieren: `133f8b9e-cbcf-4c03-81dd-f165a8834bfc`.
