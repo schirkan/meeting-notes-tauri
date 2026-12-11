@@ -22,19 +22,19 @@ Diese Spezifikation ist die **Windows-Variante** von `../meeting-notes/SPEC-v0.1
 
 ---
 
-## Stand der Specs (Abgleich 3.12.2026)
+## Stand der Specs (Abgleich 11.12.2026)
 
 Die Checkboxen wurden gegen den **Code** geprueft, nicht gegen den Spec-Status:
 jeder abgehakte Punkt traegt den Beleg im Klartext (`Beleg: …`), jeder offene
 Punkt nennt den konkreten Grund (`- **offen**: …`). Ergebnis: **60 Specs** als
-`umgesetzt` bzw. `teils umgesetzt` markiert, **22 offene Punkte in 13 Specs**.
+`umgesetzt` bzw. `teils umgesetzt` markiert, **35 offene Punkte in 15 Specs**.
 Vorher waren ueber 70 Checkboxen offen, obwohl die Funktion ueberwiegend fertig
 und verifiziert war - die Specs sind jetzt mit dem Stand der Implementierung
 deckungsgleich.
 
 _Dieser Abschnitt wird von `npm run docs:specs` aus den Spec-Dateien erzeugt._
 
-### Offen und braucht deinen Rechner (14 Punkte)
+### Offen und braucht deinen Rechner (23 Punkte)
 
 | Spec | Punkt |
 |---|---|
@@ -52,8 +52,17 @@ _Dieser Abschnitt wird von `npm run docs:specs` aus den Spec-Dateien erzeugt._
 | T-524 | Mindestens 30 Minuten Referenzgespraech fuer die experimentellen Modelle inkl. Ueberlappung un… |
 | T-524 | Clean-Machine-Nachweis am getrimmten Portable-ZIP: kein Azure-Konto oder Key, dokumentierte Wi… |
 | T-525 | Automatisches Stoppen am Meeting-Ende messen. |
+| T-540 | sherpa-onnx laeuft im getrimmten, komprimierten Single-File-Sidecar: Modell laedt, Erkennung l… |
+| T-540 | RTF, CPU und RAM im Live-Betrieb ueber mindestens 30 Minuten parallel zur WASAPI-Aufnahme mit… |
+| T-540 | Chunking an Sprechpausen an echten Meetings bewertet: WER, Wortgrenzen an Chunk-Naehten, abgeb… |
+| T-540 | Interim-Latenz und maximale Insel-Laenge gemessen, einschliesslich der Kosten des wiederholten… |
+| T-540 | Verhalten bei leisen Eingaben geprueft und festgestellt, ob der Frontend-Abgleich aus PR 4024… |
+| T-540 | Verhalten bei deutsch-englisch gemischten Meetings dokumentiert. |
+| T-540 | Wort- und Segmentzeiten aus Token-Timestamps abgeleitet und gegen die Audiospur geprueft, dami… |
+| T-540 | Clean-Machine-Nachweis: Download mit Resume und Pruefsumme, Offline-Betrieb ohne Netz, Entfern… |
+| T-540 | Modellvergleich v3 gegen v2 und Parakeet Ultra mit eigenen Meeting-Aufnahmen entschieden. |
 
-### Offen als bewusste Entscheidung (8 Punkte)
+### Offen als bewusste Entscheidung (12 Punkte)
 
 | Spec | Punkt | Warum offen |
 |---|---|---|
@@ -65,6 +74,10 @@ _Dieser Abschnitt wird von `npm run docs:specs` aus den Spec-Dateien erzeugt._
 | T-513 | Fenster-/Applikations-Fallback nur bei nachgewiesenem Bedarf ergaenze… | Der Nutzer bestaetigte am 28.11.2026, dass Teams funktioniert. Fuer den bestaetigten Teams-Fall ist kein Fallback noetig; daraus… |
 | T-520 | Kosten-, Qualitaets-, Proxy- und Portable-Nachweise fuer die MAI-Frei… | Der Nutzer hat den Freigabevorbehalt am 28.11.2026 bestaetigt. Die separat abgefragten Nachweise in… |
 | T-523 | Laufzeitnachweis fuer die experimentellen Modelle auf Windows x64. | Laut Nutzerrueckmeldung vom 28.11.2026 ist die SAPI-Qualitaet weiterhin sehr schlecht. Quellenisolation, Dauerlauf und WebView2-M… |
+| T-539 | Zielordner des Modells festgelegt: neben der EXE im Portable-Sinne od… | Nutzerentscheidung; AppData ist bei Schreibrechten robuster, der Portable-Ordner macht Entfernen und Weitergabe einfacher. |
+| T-539 | Protokollversion zwischen App und Sidecar fuer den neuen Provider fes… | [T-201](./T-201-json-lines-protokoll-tauri-zu-sidecar.md) verlangt exakt 2.0.0; entweder bleibt es dabei oder die Version wird be… |
+| T-539 | Sprechererkennung bleibt fuer Parakeet deaktiviert. | Parakeet v3 trennt keine Sprecher; die naheliegenden Sortformer-Modelle sind teils nicht-kommerziell lizenziert (CC-BY-NC-4.0), d… |
+| T-539 | Interim-Texte im Live-Betrieb angeboten oder nicht. | haengt an der Messung in [T-540](./T-540-parakeet-v3-machbarkeit-und-abnahme.md), weil wiederholtes Dekodieren einer Insel mit de… |
 
 ### Nächste Schritte auf dem Zielrechner
 
@@ -153,6 +166,7 @@ Eine portable, unsignierte Windows-Anwendung fuer Live-Transkripte und lokale Au
 
 ## 4. Transkription
 - Live: Azure Standard als Default; MAI Preview, Windows SAPI und Web Speech mit modellspezifischen Grenzen. Modellmatrix: [T-523](./specs/T-523-native-windows-stt-provider.md).
+- Geplant ist **Parakeet V3** (`nvidia/parakeet-tdt-0.6b-v3`, CC-BY-4.0, 25 Sprachen inklusive Deutsch) als weiteres lokales Modell fuer Live- und Dateitranskription. Das Modell liegt nicht im Portable-ZIP, sondern wird bei Bedarf mit Pruefsumme und Resume heruntergeladen; ohne vorhandenes Modell startet nichts und es gibt keinen stillen Fallback. Siehe [T-539](./specs/T-539-parakeet-v3-lokales-stt-modell.md) und [T-540](./specs/T-540-parakeet-v3-machbarkeit-und-abnahme.md).
 - `user.diarization` steuert die Live-Sprechererkennung gemeinsam fuer alle aktiven Quellen, sofern das Modell sie unterstuetzt. Mehrsprechererkennung wurde live bestaetigt; Continuous LID ist dadurch nicht nachgewiesen ([T-205](./specs/T-205-continuous-lid-und-diarization-in-c-sharp.md)).
 - Standard-Mono kann feste Sprache oder Continuous LID verwenden; Standard-Stereo verwendet die Primaersprache, MAI Live erkennt die Sprache automatisch. Kein automatischer Modellwechsel. Die fruehere Echo-Unterdrueckung wurde in v0.1.9 entfernt ([T-517](./specs/T-517-echo-cancellation-alpha.md)).
 - **Record for later** speichert lokal zeitsynchrone WAV-Spuren. Dateitranskription hat eigene Einstellungen und verwendet Azure Standard, Azure MAI oder Windows SAPI. Nur ein bestaetigter Azure-Auftrag laedt WAV-Dateien hoch. Details: [T-525](./specs/T-525-batch-transkription-und-lokale-aufnahme.md).
@@ -357,6 +371,8 @@ generierte Uebersicht im Abschnitt **Stand der Specs** fasst offene Punkte zusam
 - [T-522: MAI-Transcribe-2-Streaming – Machbarkeit, Kosten und Abnahme](./specs/T-522-mai-transcribe-machbarkeit-kosten-abnahme.md)
 - [T-523: Windows SAPI und Web Speech API als STT-Modelle](./specs/T-523-native-windows-stt-provider.md)
 - [T-524: Windows-Spracherkennung ohne Azure-Zugangsdaten - API-Auswahl und Abnahme](./specs/T-524-native-windows-stt-machbarkeit.md)
+- [T-539: Parakeet V3 als lokales STT-Modell mit Download bei Bedarf](./specs/T-539-parakeet-v3-lokales-stt-modell.md)
+- [T-540: Parakeet V3 - Machbarkeit, Messung und Abnahme](./specs/T-540-parakeet-v3-machbarkeit-und-abnahme.md)
 
 ### Orchestrierung und Persistenz
 - [T-300: Tauri-Main](./specs/T-300-tauri-main-als-orchestrator.md)
