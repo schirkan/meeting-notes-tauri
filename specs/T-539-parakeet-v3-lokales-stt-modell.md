@@ -1,103 +1,105 @@
-# T-539: Parakeet V3 als lokales STT-Modell mit Download bei Bedarf
+# T-539: Parakeet-Familie als lokales STT-Modell mit Download bei Bedarf
 
 ## Kontext
-Status: geplant (4 Punkte offen)
+Status: geplant (7 Punkte offen)
 Prioritaet: mittel
-Datum: 11.12.2026
+Datum: 11.12.2026, ergaenzt 11.12.2026 (Laufzeit- und Live-Alternativen)
 Abhaengigkeiten: [T-523: Provider-Vertrag](./T-523-native-windows-stt-provider.md), [T-525: Batch und lokale Aufnahme](./T-525-batch-transkription-und-lokale-aufnahme.md), [T-201: JSON-Lines-Protokoll](./T-201-json-lines-protokoll-tauri-zu-sidecar.md), [T-306: Proxy-Transport](./T-306-proxy-aware-azure-transport.md), [T-504: Portable](./T-504-portable-build.md), [T-512: Single-File-Sidecar](./T-512-sidecar-targetframeworks-und-single-file.md)
 
-Messungen und Abnahmen stehen in [T-540](./T-540-parakeet-v3-machbarkeit-und-abnahme.md). Diese Spec beschreibt Modell, Download, Bedienung und Einstiegspunkte; implementiert ist nichts.
+Messungen und Abnahmen stehen in [T-540](./T-540-parakeet-v3-machbarkeit-und-abnahme.md). Diese Spec beschreibt Modell, Download, Bedienung, Laufzeit-Alternativen und Einstiegspunkte; implementiert ist nichts.
 
 ## Ziel
 
-**Parakeet V3** (`nvidia/parakeet-tdt-0.6b-v3`) wird ein weiteres lokales Transkriptionsmodell neben Windows SAPI und Web Speech: Live-Transkription und Datei- bzw. Aufnahmetranskription ohne Azure-Zugangsdaten und ohne Netzwerk zur Laufzeit. Das Modell liegt **nicht** im Portable-ZIP, sondern wird einmalig und ausdruecklich vom Nutzer heruntergeladen. Kein automatischer Download, kein stiller Fallback auf ein anderes Modell.
+Ein lokales Transkriptionsmodell aus der NVIDIA-Parakeet-Familie wird ein weiteres Modell neben Windows SAPI und Web Speech: Live-Transkription und Datei- bzw. Aufnahmetranskription ohne Azure-Zugangsdaten und ohne Netzwerk zur Laufzeit. Das Modell liegt **nicht** im Portable-ZIP, sondern wird einmalig und ausdruecklich vom Nutzer heruntergeladen. Kein automatischer Download, kein stiller Fallback auf ein anderes Modell.
 
-## Modell (Stand 11.12.2026, live geprueft)
+**Live ist nicht mit jedem Modell der Familie moeglich.** Parakeet TDT v3 ist ein Offline-Modell; echtes Streaming gibt es nur bei den Unified- und Nemotron-Varianten. Die Modell- und Laufzeitwahl ist deshalb eine offene Entscheidung (siehe Done When).
 
-| Merkmal | Wert |
-|---|---|
-| Repository | `nvidia/parakeet-tdt-0.6b-v3` |
-| Architektur | FastConformer-Encoder mit TDT-Decoder, 600 Mio. Parameter |
-| Sprachen | 25 europaeische Sprachen, darunter Deutsch; Sprache wird automatisch erkannt, kein Prompting |
-| Lizenz | CC-BY-4.0, kommerziell und nicht-kommerziell nutzbar, Namensnennung Pflicht |
-| Zugang | nicht gated, kein Token, anonym ladbar |
-| Eingabe | 16 kHz, mono - passt direkt zum vorhandenen PCM16-Capture |
-| Ausgabe | Text mit Interpunktion und Grossschreibung; im NeMo-Pfad Wort-, Segment- und Zeichen-Timestamps, im ONNX-Pfad nur Token-Timestamps |
-| Laenge | bis 24 Minuten mit voller Attention, bis 3 Stunden mit lokaler Attention |
-| Sprechererkennung | keine |
-| Sprachausgabe | keine; das Modell transkribiert, meldet aber nicht, welche Sprache es gehoert hat |
+## Modelle (Stand 11.12.2026, live geprueft)
 
-Verwandte Modelle sind bewusst nicht Teil dieser Spec: `nvidia/parakeet-tdt-0.6b-v2` (nur Englisch), `moondream/parakeet-ultra`, `nvidia/parakeet_realtime_eou_120m-v1` und `nvidia/nemotron-3.5-asr-streaming-0.6b` (echtes Streaming). Ein Vergleich mit v2 und Ultra gehoert zur Abnahme in [T-540](./T-540-parakeet-v3-machbarkeit-und-abnahme.md).
+| Modell | Sprachen | Lizenz | Groesse | Streaming | Deutsch-WER (FLEURS) |
+|---|---|---|---|---|---|
+| `nvidia/parakeet-tdt-0.6b-v3` | 25 europaeische, automatisch erkannt | CC-BY-4.0 | GGUF Q8_0 740 MB, ONNX int8 rund 670 MB | nein, offline | 5,04 Prozent (Model Card) |
+| `nvidia/nemotron-labs-unified-asr-0.6b` | 25 europaeische, Sprache waehlbar oder automatisch | OpenMDW-1.1 | GGUF Q8_0 740 MB | ja, buffered, Lookahead 160 ms bis 2,08 s | 5,32 Prozent (Q8_0) |
+| `nvidia/nemotron-3.5-asr-streaming-0.6b` | 32 Locales, darunter de-DE | OpenMDW-1.1 | GGUF Q8_0 751 MB, sherpa int8 rund 630 MB | ja, cache-aware, Chunk 1120 ms | 10,33 Prozent (Q8_0) |
+| `nvidia/parakeet-unified-en-0.6b` | Englisch | NVIDIA Open Model License | GGUF Q8_0 731 MB | ja, buffered | nur Englisch |
+| `nvidia/multitalker-parakeet-streaming-0.6b-v1` | Englisch | NVIDIA Open Model License | GGUF Q8_0 873 MB | ja, cache-aware, mit Diarization | nur Englisch |
+
+Gemeinsam: FastConformer-Encoder, 16 kHz mono, Interpunktion und Grossschreibung, keine Uebersetzung. Die Modelle melden nicht, welche Sprache sie gehoert haben. `parakeet-tdt-0.6b-v3` liefert im NeMo-Pfad Wort-, Segment- und Zeichen-Timestamps, im ONNX- und GGUF-Pfad nur Token-Timestamps.
+
+Nicht Teil dieser Spec: `parakeet-tdt-0.6b-v2` (nur Englisch), `moondream/parakeet-ultra` und `parakeet-primeline` (bessere v3-Ableitungen), `parakeet_realtime_eou_120m-v1` und die LiteRT-Variante von v3 (keine Windows-Laufzeit mit Streaming nachgewiesen).
+
+## Laufzeit-Alternativen (11.12.2026)
+
+| Laufzeit | Sprache | Lizenz | Parakeet v3 | Echtes Streaming | Windows x64 |
+|---|---|---|---|---|---|
+| `transcribe-cpp` 0.6.0 (Rust-Bindings fuer transcribe.cpp auf ggml, GGUF) | Rust | MIT | ja, offline | ja: `Stream`, `StreamText` mit committed und tentative, `ParakeetBufferedStreamOptions`, `ParakeetStreamOptions`, VAD- und Diarization-Sessions | ja, CPU, Vulkan, CUDA |
+| transcribe.cpp als C-Bibliothek | C, per P/Invoke aus C# | MIT | ja, offline | ja: `transcribe_stream_begin`, `feed`, `finalize`, `reset`, `get_text` | ja |
+| `org.k2fsa.sherpa.onnx` 2.0.4 (NuGet, ONNX) | C# | Apache-2.0 | ja, offline | ja ueber `OnlineRecognizer`, aber nur fuer Nemotron- und Unified-Streaming-Exporte | ja, `runtime.win-x64` |
+| `parakeet-rs` 0.5.0 | Rust | MIT oder Apache-2.0 | ja, offline | ja fuer EOU, Nemotron und Unified | nicht explizit geprueft |
+
+`sherpa-onnx` hat fuer Parakeet TDT v3 **kein** Streaming (Issue 2918). Die Streaming-Exporte von Nemotron unterstuetzen dort bisher nur `greedy_search`.
+
+## Referenz: Handy (cjpais/Handy)
+
+Handy ist eine MIT-lizenzierte Tauri-2-Anwendung in Rust (Version 0.10.3, Windows unterstuetzt) und die einzige gepruefte Anwendung, die dieselbe Modellfamilie produktiv mit Live-Streaming betreibt.
+
+- **Laufzeit:** alle Modelle laufen ueber `transcribe-cpp` 0.6.0 mit GGUF-Modellen aus `handy-computer/*-gguf`. Windows x64 linkt `dynamic-backends` und `vulkan`.
+- **Live-Strategie:** `policy.rs` waehlt pro Modell: kann es streamen, geht PCM direkt in den Stream; sonst VAD-Chunking waehrend der Aufnahme; sonst Batch nach dem Stop. Parakeet TDT v3 ist im Katalog als **nicht** streaming-faehig markiert, `parakeet-unified-en-0.6b` und `nemotron-3.5-asr-streaming-0.6b` schon.
+- **Streaming-Protokoll:** `StreamBegin`, `Feed`, `Finalize`, `StreamReset`; die UI bekommt `StreamTextEvent` mit stabilem Prefix und fluechtigem Suffix.
+- **Audio:** Mikrofon ueber `handy-recorder` 0.1.2, VAD wahlweise Silero oder Earshot, Chunking schneidet an Pausen.
+- **Download:** `catalog.json` pinnt Repository und Revision und fuehrt je Datei Name, Groesse und SHA256; geladen wird ueber einen `hf-hub`-Fork mit abbrechbaren, fortsetzbaren Downloads und `.partial`-Dateien; Mirror-Downloads werden gegen die SHA256 geprueft. Modellordner ist `%APPDATA%\com.pais.handy\models`.
 
 ## Download bei Bedarf
 
-**Quelle:** Hugging Face `csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8` (ONNX-Export des sherpa-onnx-Projekts, CC-BY-4.0, nicht gated). Geprueft am 11.12.2026:
+Das Vorgehen folgt dem Handy-Katalog und bleibt unabhaengig von der gewaehlten Laufzeit:
 
-| Datei | Groesse (Bytes) | SHA256 (LFS-OID) |
-|---|---|---|
-| `encoder.int8.onnx` | 652.282.294 | `1afbe69c1ffdabee94755f42e4daf1d93549131a3da11356bda84fcef0f2c479` |
-| `decoder.int8.onnx` | 11.845.274 | `0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5` |
-| `joiner.int8.onnx` | 6.355.277 | `cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98` |
-| `tokens.txt` | 93.939 | ohne LFS |
-
-Summe rund 670 MB. Alternativen, die **nicht** angeboten werden: fp32-Export (rund 2,5 GB, `encoder.weights` als externe Datei), Original-`model.safetensors` und `.nemo` (je rund 2,5 GB), GGUF `q8_0` (713.975.456 Bytes, braucht die separate Laufzeit NeMo-Speech.cpp) sowie das GitHub-Release-Asset `sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2` (487.211.443 Bytes) - letzteres ohne veroeffentlichte Pruefsumme.
-
-**Mechanik:**
-- Datei-URL: `https://huggingface.co/<repo>/resolve/<revision>/<datei>`; anonymer Zugriff liefert HTTP 200, `Accept-Ranges: bytes` und korrekte `Content-Length` - Resume und Range-Requests sind moeglich.
-- Dateiliste, Groessen und SHA256 kommen aus der Hub-API `https://huggingface.co/api/models/<repo>/tree/<revision>?recursive=true`; die LFS-OID ist der SHA256 der Datei.
-- Die **Revision wird gepinnt** und im Manifest festgehalten. Sonst kann sich der Download unbemerkt aendern; die Community-Exporte sind keine NVIDIA-Artefakte.
-- Ablauf: Nutzeraktion, Dateiliste laden, `manifest.json` schreiben, jede Datei als `<name>.part` mit Range-Resume laden, SHA256 pruefen, erst danach umbenennen und das Modell freischalten. Pruefsummenfehler verwerfen die Datei und melden den Fehler; ein abgebrochener Lauf laesst sich fortsetzen.
-- Der Proxy aus `azure.proxy` gilt fuer den Download genauso wie fuer die HTTPS-Diagnose ([T-306](./T-306-proxy-aware-azure-transport.md)).
-- Fehlt das Modell oder ist es unvollstaendig, blockiert der Start mit einer klaren Meldung. Es wird weder automatisch geladen noch ein anderes Modell gestartet.
-- **Entfernen** loescht den Modellordner samt Manifest. Nach dem Download ist kein Netzwerkzugriff mehr noetig.
-
-**Lizenz und Attribution:** CC-BY-4.0 verlangt Namensnennung. Der Modellordner enthaelt den Lizenzvolltext; About-Dialog und README nennen Modell, Urheber NVIDIA, Lizenz CC-BY-4.0 und den ONNX-Export durch das sherpa-onnx-Projekt (Apache-2.0) mit dem Hinweis, dass NVIDIA dieses Paket nicht unterstuetzt.
-
-## Laufzeit
-
-- **sherpa-onnx** als NuGet `org.k2fsa.sherpa.onnx` 2.0.4 mit `org.k2fsa.sherpa.onnx.runtime.win-x64` (Zielframework passt zu `net10.0-windows`). Parakeet v3 laeuft dort als Offline-Transducer (`nemo_transducer`, Encoder, Decoder, Joiner) auf CPU.
-- Kein Python, kein GPU-Zwang. Die Model Card nennt mindestens 2 GB RAM fuer das Laden.
-- Das Doku-Beispiel meldet RTF 0,325 bei zwei Threads; die Hardware ist dort nicht angegeben. Eigene Messung in [T-540](./T-540-parakeet-v3-machbarkeit-und-abnahme.md).
-- Die native Laufzeit-DLL muss in den getrimmten, komprimierten Single-File-Sidecar passen ([T-512](./T-512-sidecar-targetframeworks-und-single-file.md)); Nachweis in [T-540](./T-540-parakeet-v3-machbarkeit-und-abnahme.md).
+- **Quelle:** Hugging Face, Repository und Revision gepinnt. Fuer GGUF `handy-computer/<modell>-gguf`, fuer sherpa-onnx `csukuangfj/...` beziehungsweise `csukuangfj2/...`.
+- **Metadaten:** Dateiname, Groesse und SHA256 aus der Hub-API `https://huggingface.co/api/models/<repo>/tree/<revision>?recursive=true`; die LFS-OID ist der SHA256 der Datei.
+- **Mechanik:** anonym ladbar, `Accept-Ranges: bytes`, also Resume und Range-Requests. Jede Datei wird als `<name>.part` geladen, nach SHA256-Pruefung umbenannt und erst dann freigeschaltet. Pruefsummenfehler verwerfen die Datei; ein abgebrochener Lauf laesst sich fortsetzen.
+- **Manifest:** `manifest.json` im Modellordner mit Repository, Revision, Dateiliste, Groessen, SHA256 und Lizenzangabe.
+- **Proxy:** der Proxy aus `azure.proxy` gilt wie fuer die HTTPS-Diagnose ([T-306](./T-306-proxy-aware-azure-transport.md)).
+- **Kein stiller Fallback:** fehlt das Modell oder ist es unvollstaendig, blockiert der Start mit einer klaren Meldung. **Entfernen** loescht den Modellordner samt Manifest. Nach dem Download ist kein Netzwerkzugriff mehr noetig.
+- **Lizenz und Attribution:** CC-BY-4.0 verlangt Namensnennung, OpenMDW-1.1 und die NVIDIA Open Model License haben eigene Bedingungen. Der Modellordner enthaelt den Lizenztext; About-Dialog und README nennen Modell, Urheber, Lizenz und Laufzeit.
 
 ## Live-Betrieb
 
-Parakeet v3 ist ein **Offline-Modell**; sherpa-onnx unterstuetzt dafuer kein echtes Streaming (Issue 2918). Live laeuft es deshalb als VAD-gestuetztes simuliertes Streaming:
-
-- Silero-VAD segmentiert den PCM-Strom in Sprachinseln; jede Insel geht als Offline-Clip an den Recognizer und liefert ein finales Segment mit Token-Timestamps.
-- Getrennt wird an **Sprechpausen** in Inseln von etwa 15 bis 20 Sekunden, nie in festen Fenstern. Der Stresstest des Exporters (184,6 s Clip, 0,2 s Pausen): am Stueck dekodiert 66,50 Prozent WER und rund 1.645 MB RSS ueber dem Grundbedarf, in 15-Sekunden-Chunks 14,91 Prozent WER und rund 142 MB.
+- **Mit Streaming-Modell:** PCM geht laufend in den Stream, die UI zeigt stabilen Text plus fluechtigen Suffix. Chunk-Geometrie und Lookahead sind Konfiguration, nicht Architektur.
+- **Mit Parakeet TDT v3 (offline):** VAD segmentiert den Strom in Sprachinseln, jede Insel geht als Offline-Clip an den Recognizer. Getrennt wird an **Sprechpausen** in Inseln von etwa 15 bis 20 Sekunden, nie in festen Fenstern. Der Stresstest des sherpa-Exporters (184,6 s Clip, 0,2 s Pausen): am Stueck dekodiert 66,50 Prozent WER und rund 1.645 MB RSS ueber dem Grundbedarf, in 15-Sekunden-Chunks 14,91 Prozent WER und rund 142 MB.
 - Mic und Loopback laufen wie bei Windows SAPI als getrennte Mono-Streams; kein Roh-Audio ueber IPC.
-- Sprache wird automatisch erkannt, ein Sprachwaehler entfaellt. Sprechererkennung gibt es nicht.
+- Sprache wird automatisch erkannt oder pro Aufruf gesetzt; ein Sprachwaehler entfaellt, solange das Modell keine Sprache meldet.
 - Pause und Resume verwerfen alte Puffer und behalten die Sitzungs-ID, wie bei SAPI.
 - Auto-Start ist nur moeglich, wenn das Modell vollstaendig vorhanden ist; sonst endet der Start mit einer Meldung.
 
 ## Datei- und Aufnahmebetrieb
 
-Wie in [T-525](./T-525-batch-transkription-und-lokale-aufnahme.md): eine oder zwei WAV-Spuren (16 kHz, PCM16, mono), Zuordnung Mic und Speaker, gemeinsame Zeitachse. Parakeet liest die WAV lokal, laedt nichts hoch und wird wie im Live-Betrieb an Sprechpausen segmentiert. Die Dateioptionen **Sprechererkennung** und **Auto-detect** sind deaktiviert; die Sprache erkennt das Modell selbst.
+Wie in [T-525](./T-525-batch-transkription-und-lokale-aufnahme.md): eine oder zwei WAV-Spuren (16 kHz, PCM16, mono), Zuordnung Mic und Speaker, gemeinsame Zeitachse. Das Modell liest die WAV lokal, laedt nichts hoch und wird wie im Live-Betrieb segmentiert. Die Dateioptionen **Sprechererkennung** und **Auto-detect** sind deaktiviert; die Sprache erkennt das Modell selbst.
 
 ## Einstiegspunkte im Code
 
-- `src/shared/config-contract.ts`: `RecognitionProvider` um `parakeet-v3` erweitern, `normalizeUserSettings` anpassen; `FileTranscriptionSettings.model` schliesst Parakeet ein, weil es ein Dateimodell ist.
+- `src/shared/config-contract.ts`: `RecognitionProvider` um den neuen Wert erweitern, `normalizeUserSettings` anpassen; `FileTranscriptionSettings.model` schliesst das Modell ein, weil es ein Dateimodell ist.
 - `src/shared/speech-models.ts`: Eintrag in `LIVE_MODELS` und `BATCH_MODELS`; `language: 'automatic'`, `diarization: false`, `speakerLoopback: true`, `selectDevices: true`, `autoStart: true`, `pause: true`, `test: 'native'`.
-- `src-tauri/src/settings.rs`: `RecognitionProvider::ParakeetV3`, `parse_provider`, `supports_batch`.
+- `src-tauri/src/settings.rs`: neue Variante in `RecognitionProvider`, `parse_provider`, `supports_batch`.
 - `src-tauri/src/commands.rs`: `recording_options` (Modellordner statt Azure-Feldern), Modellstatus, Download starten, fortsetzen, abbrechen, entfernen.
 - `src-tauri/src/batch.rs` und `src-tauri/src/sidecar.rs`: Provider-Argument und Modellordner an den Sidecar.
-- `sidecar/Program.cs`, `sidecar/BatchTranscription.cs`: `--recognition-provider parakeet-v3` und `--model-dir`; neue Dateien fuer Recognizer, VAD-Segmentierung und Modellpruefung neben `sidecar/WindowsSapi.cs`.
+- `sidecar/Program.cs`, `sidecar/BatchTranscription.cs`: `--recognition-provider` und `--model-dir`; neue Dateien fuer Recognizer, VAD-Segmentierung und Modellpruefung neben `sidecar/WindowsSapi.cs`.
 - `src/renderer/src/components/LiveModelPanel.tsx`, `BatchAudioPanel.tsx`, `AboutDialog.tsx`, `use-app-state.ts`: Modellauswahl, Download-Fortschritt, Attribution.
 
 ## Grenzen
 
 - Das Modell ist nicht Teil des Portable-ZIP; die ZIP-Groesse aendert sich nicht.
-- Angeboten wird nur die int8-Variante fuer sherpa-onnx. Keine fp32-, GGUF- oder NeMo-Variante.
-- Keine Sprechererkennung, kein Sprachwaehler, keine Sprachausgabe, kein GPU-Pfad.
-- Kein echtes Streaming und keine Interim-Texte ohne gesonderte Entscheidung.
-- Keine weiteren Modelle (v2, Ultra, Streaming-Modelle) in dieser Spec.
+- Angeboten wird genau eine quantisierte Variante des gewaehlten Modells. Keine fp32-, Original- oder Mehr-Quant-Auswahl.
+- Keine Sprechererkennung, kein Sprachwaehler, keine Sprachausgabe, kein GPU-Zwang.
+- Kein echtes Streaming mit Parakeet TDT v3. Streaming gibt es nur mit den Unified- und Nemotron-Varianten.
+- Keine weiteren Modelle in dieser Spec.
 
 ## Done When
+- [ ] Modell und Laufzeit gewaehlt: transcribe-cpp mit nemotron-labs-unified (beste Deutsch-Qualitaet, buffered Streaming), sherpa-onnx mit nemotron-3.5 (kleinster Eingriff, schlechteres Deutsch) oder Parakeet TDT v3 mit VAD-Chunking (genauestes Modell, kein Streaming). - **offen**: Nutzerentscheidung nach den Messungen in [T-540](./T-540-parakeet-v3-machbarkeit-und-abnahme.md).
+- [ ] Ort der Inferenz festgelegt: C#-Sidecar mit NuGet, C#-Sidecar mit P/Invoke auf transcribe.cpp oder Rust im Tauri-Main mit Audio-Capture in Rust. - **offen**: Roh-Audio darf nicht ueber IPC laufen; die Variante im Tauri-Main braucht einen zweiten Capture-Pfad.
+- [ ] Lizenz der gewaehlten Modelle geprueft: OpenMDW-1.1 und NVIDIA Open Model License neben CC-BY-4.0. - **offen**: juristische Pruefung, keine Messung und keine Rechtsberatung.
 - [ ] Zielordner des Modells festgelegt: neben der EXE im Portable-Sinne oder unter `%LOCALAPPDATA%`. - **offen**: Nutzerentscheidung; AppData ist bei Schreibrechten robuster, der Portable-Ordner macht Entfernen und Weitergabe einfacher.
 - [ ] Protokollversion zwischen App und Sidecar fuer den neuen Provider festgelegt. - **offen**: [T-201](./T-201-json-lines-protokoll-tauri-zu-sidecar.md) verlangt exakt 2.0.0; entweder bleibt es dabei oder die Version wird bewusst erhoeht.
-- [ ] Sprechererkennung bleibt fuer Parakeet deaktiviert. - **offen**: Parakeet v3 trennt keine Sprecher; die naheliegenden Sortformer-Modelle sind teils nicht-kommerziell lizenziert (CC-BY-NC-4.0), das ist eine Lizenzfrage und keine Messfrage.
-- [ ] Interim-Texte im Live-Betrieb angeboten oder nicht. - **offen**: haengt an der Messung in [T-540](./T-540-parakeet-v3-machbarkeit-und-abnahme.md), weil wiederholtes Dekodieren einer Insel mit deren Laenge teurer wird.
+- [ ] Sprechererkennung bleibt fuer das Modell deaktiviert. - **offen**: die Parakeet-Varianten trennen keine Sprecher; die naheliegenden Sortformer-Modelle sind teils nicht-kommerziell lizenziert (CC-BY-NC-4.0), das ist eine Lizenzfrage und keine Messfrage.
+- [ ] Interim-Texte und ihr Commit-Verhalten festgelegt. - **offen**: haengt an der Streaming-Messung in [T-540](./T-540-parakeet-v3-machbarkeit-und-abnahme.md).
 
 ## Verifikation
 
@@ -105,6 +107,8 @@ Wie in [T-525](./T-525-batch-transkription-und-lokale-aufnahme.md): eine oder zw
 - Alle Laufzeit-, Qualitaets- und Clean-Machine-Nachweise stehen in [T-540](./T-540-parakeet-v3-machbarkeit-und-abnahme.md).
 
 ## Quellen (11.12.2026)
-- NVIDIA: [Model Card parakeet-tdt-0.6b-v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3), [Hub-API](https://huggingface.co/api/models/nvidia/parakeet-tdt-0.6b-v3), [Technischer Bericht](https://arxiv.org/abs/2509.14128).
-- sherpa-onnx: [int8-Export mit Evaluation und Limitations](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8), [Offline-Transducer-Modelle](https://k2-fsa.github.io/sherpa/onnx/pretrained_models/offline-transducer/nemo-transducer-models.html), [Issue 2918: kein echtes Streaming](https://github.com/k2-fsa/sherpa-onnx/issues/2918), [NuGet org.k2fsa.sherpa.onnx](https://www.nuget.org/packages/org.k2fsa.sherpa.onnx), [Release-Asset asr-models](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models).
-- Lizenz: [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/legalcode.en).
+- NVIDIA: [parakeet-tdt-0.6b-v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3), [nemotron-labs-unified-asr-0.6b](https://huggingface.co/nvidia/nemotron-labs-unified-asr-0.6b), [nemotron-3.5-asr-streaming-0.6b](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b), [Technischer Bericht Parakeet](https://arxiv.org/abs/2509.14128).
+- transcribe.cpp: [Repository](https://github.com/handy-computer/transcribe.cpp), [Parakeet-Familie](https://github.com/handy-computer/transcribe.cpp/blob/main/docs/models/parakeet.md), [nemotron-labs-unified](https://github.com/handy-computer/transcribe.cpp/blob/main/docs/models/nemotron-labs-unified-asr-0.6b.md), [nemotron-3.5](https://github.com/handy-computer/transcribe.cpp/blob/main/docs/models/nemotron-3.5-asr-streaming-0.6b.md), Crate [transcribe-cpp](https://crates.io/crates/transcribe-cpp), [API](https://docs.rs/transcribe-cpp/latest/transcribe_cpp/).
+- Handy: [Repository](https://github.com/cjpais/Handy), `src-tauri/Cargo.toml`, `src-tauri/src/managers/transcription/live.rs`, `policy.rs`, `chunked.rs`, `src-tauri/src/engine_supervisor/protocol.rs`, `src-tauri/src/managers/model.rs`, `src-tauri/src/catalog/`.
+- sherpa-onnx: [int8-Export v3 mit Evaluation und Limitations](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8), [Offline-Transducer-Modelle](https://k2-fsa.github.io/sherpa/onnx/pretrained_models/offline-transducer/nemo-transducer-models.html), [Nemotron-Streaming](https://k2-fsa.github.io/sherpa/onnx/nemo/nemotron-streaming.html), [Issue 2918](https://github.com/k2-fsa/sherpa-onnx/issues/2918), [NuGet](https://www.nuget.org/packages/org.k2fsa.sherpa.onnx).
+- Lizenzen: [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/legalcode.en), OpenMDW-1.1 und NVIDIA Open Model License laut den Model Cards.
