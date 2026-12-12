@@ -23,6 +23,8 @@ Diese Spec sammelt die Nachweise, die nur auf echter Hardware und mit echten Mee
 
 Der erste Spike des Worker-Crates ist gelaufen; die Zahlen stehen in `context/parakeet-streaming-report.md` (lokal, nicht im Repo). Auf dem Zielrechner (Intel N97, 4 Kerne) traegt ein einzelner Stream mit der Geometrie 2800/2080/2080 ms 1,20x bis 1,40x Echtzeit, der erste Text erscheint nach 4.160 ms. Offline liegt der Faktor bei 2,05x bis 4,02x. Zwei parallele Worker kommen auf 0,55x bis 0,74x. Die Checkboxen unten bleiben offen, weil sie echte Meetings, WASAPI-Capture und eine Clean Machine verlangen.
 
+**Ergaenzung 12.12.2026 (Protokoll-Worker, `temp/spike/geometry.mjs`):** Die Geometrien des Trainingsmenus tragen auf dem N97 nicht (5600/1040/1040 ms: 0,64x, 5600/560/560 ms: 0,40x). Der Durchsatz haengt vor allem an `chunk_ms`: 2800/4160/2080 ms erreicht 1,70x bis 1,99x auf `jfk.wav`, `german.wav` und `whole-earth.wav` und liefert die Zeichensetzung des Offline-Ergebnisses; 2800/2080/2080 ms kommt auf `german.wav` nur auf 0,98x. Der erste Text erscheint bei 2800/4160/2080 ms nach rund 6,3 s statt 4,2 s. Die Messung fuettert die Datei ohne Echtzeit-Taktung, der Faktor ist also eine Obergrenze der Rechenzeit.
+
 ## Messverfahren
 
 1. Referenzmaterial: vorhandene Meeting-WAVs aus dem Zielordner (16 kHz, PCM16, mono, Mic und Speaker getrennt) sowie ein 30-Minuten-Lauf mit echter Meeting-App.

@@ -51,10 +51,14 @@ Ein JSON-Objekt pro Zeile, UTF-8, Newline-getrennt; `stdout` traegt ausschliessl
 
 ## Aufsicht und Grenzen
 
-- Timeouts fuer `load`, `stream-begin` und `stream-finalize`; ein Timeout ist ein Fehler, kein stiller Weiterbetrieb.
-- Die Audio-Warteschlange ist begrenzt. Bei Ueberlauf meldet der Worker einen Fehler statt Samples zu verwerfen.
+- Timeouts fuer `load`, `stream-begin` und `stream-finalize`; ein Timeout ist ein Fehler, kein stiller Weiterbetrieb. Die Zeitlimits liegen in der App, der Worker meldet nur Fehler.
+- Die Audio-Warteschlange ist begrenzt: 32 Chunks im Stream-Thread und 64 im Kommando-Loop, zusammen rund zehn Sekunden Audio. Der Kommando-Loop blockiert nie auf dem Stream, damit `cancel` und `shutdown` sofort ankommen. Läuft der Puffer über, meldet der Worker `AUDIO_BACKLOG` und beendet den Stream, statt Samples still zu verwerfen; die App entscheidet über groessere Geometrie oder Transkription nach dem Stop.
+- `cancel` bricht auch einen laufenden `feed`-Aufruf im nativen Decoder ab; der Worker meldet danach `CANCELLED`. `stream-finalize` und `stream-reset` stehen hinter dem wartenden Audio und gehen nicht verloren.
 - Der Worker beendet sich geordnet bei `shutdown` und bei EOF auf `stdin`.
+- `language` ist optional. Die Automatik war auf den Referenz-WAVs mindestens so gut wie die Vorgabe (`german.wav` war ohne Vorgabe besser); die App sollte die Sprache nicht erzwingen, solange das nicht gegengeprueft ist.
 - Kein Roh-Audio und keine Transkriptinhalte in Diagnoseprotokollen.
+
+Fehlercodes: `HANDSHAKE_REQUIRED`, `UNKNOWN_COMMAND`, `MODEL_REQUIRED`, `MODEL_LOAD_FAILED`, `BUSY`, `UNKNOWN_STREAM`, `STREAM_CLOSED`, `STREAM_FAILED`, `UNSUPPORTED_RATE`, `INVALID_AUDIO`, `AUDIO_BACKLOG`, `CANCELLED`, `FILE_FAILED`.
 
 ## Einstiegspunkte im Code
 
@@ -64,14 +68,15 @@ Ein JSON-Objekt pro Zeile, UTF-8, Newline-getrennt; `stdout` traegt ausschliessl
 
 ## Done When
 - [x] Spike belegt: der Worker laedt das Modell, transkribiert eine WAV offline und streamt dieselbe Datei mit stabilem Prefix. Beleg: `stt-worker/src/main.rs`, Lauf am 12.12.2026 auf Intel N97 (4 Kerne); Offline 2,05x bis 4,02x Echtzeit, Streaming 1,20x bis 1,40x bei Geometrie 2800/2080/2080 ms, erster Text nach 4.160 ms; siehe [Messbericht](../context/parakeet-streaming-report.md).
-- [ ] Chunk-Geometrie fuer den Live-Betrieb festgelegt: `left_ms`, `chunk_ms`, `right_ms`. - **offen**: auf Referenz-WAVs traegt 2800/2080/2080 ms; mit echter Meeting-Last, WASAPI-Capture und zweiter Quelle ist das zu bestaetigen.
+- [ ] Chunk-Geometrie fuer den Live-Betrieb festgelegt: `left_ms`, `chunk_ms`, `right_ms`. - **offen**: der Default steht (`stt-worker/src/engine.rs`, 2800/4160/2080 ms, 1,70x bis 1,99x Echtzeit auf den Referenz-WAVs, erster Text nach rund 6,3 s), die Bestaetigung mit echter Meeting-Last und WASAPI-Capture steht aus. Die Geometrien des Trainingsmenus (L=70 Frames) erreichen auf dem N97 nur 0,40x bis 0,64x und tragen nicht; 2800/2080/2080 ms bleibt die Alternative mit weniger Latenz, hat aber auf `german.wav` keine Reserve.
 - [ ] Verhalten bei Rueckstau festgelegt: Geometrie vergroessern, zweite Quelle zurueckstellen oder nach dem Stop transkribieren. - **offen**: zwei parallele Worker erreichen auf dem Zielrechner nur 0,55x bis 0,74x Echtzeit.
-- [ ] Grenze der Audio-Warteschlange und die Timeouts festgelegt. - **offen**: erfordert einen Lauf mit echtem Meeting und absichtlich erzeugtem Rueckstau.
+- [ ] Grenze der Audio-Warteschlange und die Timeouts festgelegt. - **offen**: die Warteschlange steht (32 Chunks im Stream-Thread, 64 im Kommando-Loop, `AUDIO_BACKLOG` bei Ueberlauf); die Timeouts der App fehlen und brauchen einen Lauf mit echtem Meeting.
 
 ## Verifikation
 
 - `cargo build --release` im Crate `stt-worker`, danach Offline- und Streaming-Lauf gegen eine Referenz-WAV.
-- spaeter: Unit-Tests fuer Protokoll und PCM-Konvertierung, CI-Lane fuer den Worker-Build.
+- `cargo test --release` im Crate `stt-worker` (Protokoll und PCM-Konvertierung).
+- `node scripts/test-stt-worker.mjs --exe stt-worker/target/release/MeetingNotesStt.exe --model <gguf> --wav <wav> [--wav2 <wav>]`: Smoke-Test ueber das Protokoll (Handshake, Modell laden, Live-Stream, BUSY, Fehlerfaelle, Dateiauftrag, Shutdown).
 
 ## Quellen (12.12.2026)
 - transcribe-cpp: [API](https://docs.rs/transcribe-cpp/latest/transcribe_cpp/), Crate-Quellen `lib.rs` (Threading, Stream-Lease), `session.rs`, `streaming.rs`, `transcribe-cpp-types` (`RunOptions`, `StreamOptions`, `ParakeetBufferedStreamOptions`, `Transcript`, `Token`).
