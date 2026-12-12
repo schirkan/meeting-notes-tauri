@@ -36,6 +36,11 @@ tauri-plugin-shell = "2"
 tauri-plugin-single-instance = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# Reine Rust-Abhaengigkeit fuer die PCM16-Base64-Zeile an den STT-Worker (T-541);
+# die native Engine bleibt im Worker-Prozess.
+base64 = "0.22"
+# Reine Rust-Abhaengigkeit fuer die SHA256-Pruefung des Modell-Downloads (T-539).
+sha2 = "0.10"
 tokio = { version = "1", features = ["full"] }
 chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1", features = ["v4", "serde"] }

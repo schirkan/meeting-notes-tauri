@@ -15,6 +15,8 @@ mod protocol;
 mod settings;
 mod sidecar;
 mod state;
+pub mod stt_model;
+pub mod stt_worker;
 mod tray;
 
 use std::sync::Arc;

@@ -1,7 +1,7 @@
 # T-541: STT-Worker - transcribe.cpp in eigenem Prozess
 
 ## Kontext
-Status: geplant (3 Punkte offen)
+Status: geplant (4 Punkte offen)
 Prioritaet: high
 Datum: 12.12.2026
 Abhaengigkeiten: [T-539: Parakeet-Familie als lokales STT-Modell](./T-539-parakeet-v3-lokales-stt-modell.md), [T-540: Machbarkeit und Abnahme](./T-540-parakeet-v3-machbarkeit-und-abnahme.md), [T-201: JSON-Lines-Protokoll](./T-201-json-lines-protokoll-tauri-zu-sidecar.md), [T-301: Sidecar-Spawn](./T-301-sidecar-spawn-via-shell-plugin.md), [T-504: Portable](./T-504-portable-build.md)
@@ -51,7 +51,8 @@ Ein JSON-Objekt pro Zeile, UTF-8, Newline-getrennt; `stdout` traegt ausschliessl
 
 ## Aufsicht und Grenzen
 
-- Timeouts fuer `load`, `stream-begin` und `stream-finalize`; ein Timeout ist ein Fehler, kein stiller Weiterbetrieb. Die Zeitlimits liegen in der App, der Worker meldet nur Fehler.
+- Timeouts fuer `load`, `stream-begin` und `stream-finalize`; ein Timeout ist ein Fehler, kein stiller Weiterbetrieb. Die Zeitlimits liegen in der App (`stt_worker.rs`: 15 s Handshake, 120 s Load, 30 s Stream-Begin, 120 s Finalize), der Worker meldet nur Fehler.
+- Der Modell-Download nutzt den konfigurierten Proxy der App und sonst eine direkte Verbindung; Umgebungs-Proxies werden nicht geerbt, HTTP 407 ist ein eigener Fehler, Zugangsdaten stehen in keiner Meldung.
 - Die Audio-Warteschlange ist begrenzt: 32 Chunks im Stream-Thread und 64 im Kommando-Loop, zusammen rund zehn Sekunden Audio. Der Kommando-Loop blockiert nie auf dem Stream, damit `cancel` und `shutdown` sofort ankommen. Läuft der Puffer über, meldet der Worker `AUDIO_BACKLOG` und beendet den Stream, statt Samples still zu verwerfen; die App entscheidet über groessere Geometrie oder Transkription nach dem Stop.
 - `cancel` bricht auch einen laufenden `feed`-Aufruf im nativen Decoder ab; der Worker meldet danach `CANCELLED`. `stream-finalize` und `stream-reset` stehen hinter dem wartenden Audio und gehen nicht verloren.
 - Der Worker beendet sich geordnet bei `shutdown` und bei EOF auf `stdin`.
@@ -63,7 +64,7 @@ Fehlercodes: `HANDSHAKE_REQUIRED`, `UNKNOWN_COMMAND`, `MODEL_REQUIRED`, `MODEL_L
 ## Einstiegspunkte im Code
 
 - `stt-worker/src/main.rs` (Einstieg, Kommandoschleife), `protocol.rs` (Nachrichten), `engine.rs` (Modell, Session, Stream), `audio.rs` (PCM16 nach f32).
-- `src-tauri/src/stt_worker.rs` (Spawn, Leser, Schreiber, Ereignisse) und `src-tauri/src/stt_model.rs` (Download und Manifest).
+- `src-tauri/src/stt_worker.rs` (Spawn, Handshake, Leser, Schreiber, Timeouts, Ereignisse) und `src-tauri/src/stt_model.rs` (Manifest, Download mit Proxy, Resume, SHA256, Aktivierung) sind geschrieben.
 - `sidecar/`: PCM-Weiterleitung statt eigener Erkennung fuer diesen Provider.
 
 ## Done When
@@ -71,6 +72,7 @@ Fehlercodes: `HANDSHAKE_REQUIRED`, `UNKNOWN_COMMAND`, `MODEL_REQUIRED`, `MODEL_L
 - [ ] Chunk-Geometrie fuer den Live-Betrieb festgelegt: `left_ms`, `chunk_ms`, `right_ms`. - **offen**: der Default steht (`stt-worker/src/engine.rs`, 2800/4160/2080 ms, 1,70x bis 1,99x Echtzeit auf den Referenz-WAVs, erster Text nach rund 6,3 s), die Bestaetigung mit echter Meeting-Last und WASAPI-Capture steht aus. Die Geometrien des Trainingsmenus (L=70 Frames) erreichen auf dem N97 nur 0,40x bis 0,64x und tragen nicht; 2800/2080/2080 ms bleibt die Alternative mit weniger Latenz, hat aber auf `german.wav` keine Reserve.
 - [ ] Verhalten bei Rueckstau festgelegt: Geometrie vergroessern, zweite Quelle zurueckstellen oder nach dem Stop transkribieren. - **offen**: zwei parallele Worker erreichen auf dem Zielrechner nur 0,55x bis 0,74x Echtzeit.
 - [ ] Grenze der Audio-Warteschlange und die Timeouts festgelegt. - **offen**: die Warteschlange steht (32 Chunks im Stream-Thread, 64 im Kommando-Loop, `AUDIO_BACKLOG` bei Ueberlauf); die Timeouts der App fehlen und brauchen einen Lauf mit echtem Meeting.
+- [ ] Tauri-Seite angebunden: Worker spawnen, Modell laden, Audio weiterleiten, Ereignisse an den Renderer. - **offen**: `src-tauri/src/stt_worker.rs` (Spawn, Handshake mit Versionspruefung, `load`, `stream-begin`, `audio`, `stream-reset`, `stream-finalize`, `transcribe-file`, `cancel`, `shutdown`, Timeouts) und `src-tauri/src/stt_model.rs` (Manifest mit gepinnter Revision, Download ueber den konfigurierten Proxy, `Range`-Resume, Groesse und SHA256 vor der Aktivierung, `.part`-Datei, Abbruch, Entfernen) stehen mit Unit-Tests, sind aber noch nicht im App-Lauf geprueft. Es fehlen die Verdrahtung in `commands.rs`, die PCM-Weiterleitung im Sidecar, der Modellordner und die Bedienung im Renderer.
 
 ## Verifikation
 
