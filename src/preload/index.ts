@@ -14,7 +14,9 @@ import {
   TAURI_COMMANDS,
   TAURI_EVENTS,
   type ConnectivityResultEvent,
-  type SidecarCrashedPayload
+  type SidecarCrashedPayload,
+  type SttModelProgress,
+  type SttModelState
 } from '@shared/tauri-contract'
 import type {
   AudioDeviceSnapshot,
@@ -100,7 +102,13 @@ const api: TranscriptApi = {
   showSilenceWarning: () => invoke<void>(TAURI_COMMANDS.showSilenceWarning),
   onDebugLog: (cb) => subscribe<DebugLogEntry>(TAURI_EVENTS.debug, cb),
   onMeetingDetected: (cb) =>
-    subscribe<MeetingDetected>(TAURI_EVENTS.meetingDetected, cb)
+    subscribe<MeetingDetected>(TAURI_EVENTS.meetingDetected, cb),
+  getSttModelState: () => invoke<SttModelState>(TAURI_COMMANDS.getSttModelState),
+  downloadSttModel: () => invoke<SttModelState>(TAURI_COMMANDS.downloadSttModel),
+  cancelSttModelDownload: () => invoke<void>(TAURI_COMMANDS.cancelSttModelDownload),
+  removeSttModel: () => invoke<SttModelState>(TAURI_COMMANDS.removeSttModel),
+  onSttModelProgress: (cb) =>
+    subscribe<SttModelProgress>(TAURI_EVENTS.sttModelProgress, cb)
 }
 
   // Sidecar crash event is not part of TranscriptApi (it's a Tauri-internal

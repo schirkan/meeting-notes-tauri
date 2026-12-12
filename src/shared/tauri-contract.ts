@@ -29,7 +29,11 @@ export const TAURI_COMMANDS = {
   testAzureConnectivity: 'test_azure_connectivity',
   saveTranscriptMarkdown: 'save_transcript_markdown',
   saveTranscriptMarkdownAs: 'save_transcript_markdown_as',
-  completeQuitExport: 'complete_quit_export'
+  completeQuitExport: 'complete_quit_export',
+  getSttModelState: 'get_stt_model_state',
+  downloadSttModel: 'download_stt_model',
+  cancelSttModelDownload: 'cancel_stt_model_download',
+  removeSttModel: 'remove_stt_model'
 } as const
 
 export type TauriCommand = (typeof TAURI_COMMANDS)[keyof typeof TAURI_COMMANDS]
@@ -45,7 +49,8 @@ export const TAURI_EVENTS = {
   fixedConfigStatus: 'transcript:fixed-config-status',
   connectivityResult: 'transcript:connectivity-result',
   meetingDetected: 'transcript:meeting-detected',
-  meetingEnded: 'transcript:meeting-ended'
+  meetingEnded: 'transcript:meeting-ended',
+  sttModelProgress: 'stt:model-progress'
 } as const
 
 export type TauriEventName = (typeof TAURI_EVENTS)[keyof typeof TAURI_EVENTS]
@@ -59,6 +64,26 @@ export interface SidecarCrashedPayload {
 export interface FixedConfigStatus {
   exists: boolean
   path: string
+}
+
+/** Zustand des lokalen STT-Modells (T-539). */
+export interface SttModelState {
+  id: string
+  fileName: string
+  revision: string
+  sizeBytes: number
+  installed: boolean
+  path: string | null
+  partialBytes: number
+  downloading: boolean
+}
+
+/** Fortschritt des Modell-Downloads (T-539). */
+export interface SttModelProgress {
+  downloaded: number
+  total: number
+  resumedFrom: number
+  fraction: number
 }
 
 /** Wird nach test_azure_connectivity als Bridge-Event emittiert. */

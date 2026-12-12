@@ -15,6 +15,7 @@ mod protocol;
 mod settings;
 mod sidecar;
 mod state;
+pub mod stt_commands;
 pub mod stt_model;
 pub mod stt_worker;
 mod tray;
@@ -42,6 +43,7 @@ pub fn run() {
         .manage(batch::BatchCancel::default())
         .manage(Mutex::new(autostart::RecordingLifecycle::default()))
         .manage(Arc::new(Mutex::new(None::<SidecarHandle>)) as SidecarCache)
+        .manage(stt_commands::SttModelDownload::default())
         .setup(|app| {
             let handle = app.handle().clone();
             let state = handle.state::<AppState>();
@@ -122,6 +124,10 @@ pub fn run() {
             commands::save_transcript_markdown_as,
             tray::complete_quit_export,
             commands::test_azure_connectivity,
+            stt_commands::get_stt_model_state,
+            stt_commands::download_stt_model,
+            stt_commands::cancel_stt_model_download,
+            stt_commands::remove_stt_model,
         ])
         .build(tauri::generate_context!())
         .expect("error while running Meeting Notes")

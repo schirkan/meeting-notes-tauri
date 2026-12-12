@@ -159,4 +159,13 @@ export interface TranscriptApi {
   showSilenceWarning: () => Promise<void>
   onDebugLog: (cb: (entry: DebugLogEntry) => void) => () => void
   onMeetingDetected: (cb: (detected: MeetingDetected) => void) => () => void
+  /** Zustand des lokalen STT-Modells (T-539). */
+  getSttModelState: () => Promise<import('./tauri-contract').SttModelState>
+  /** Laedt das lokale STT-Modell herunter (T-539). */
+  downloadSttModel: () => Promise<import('./tauri-contract').SttModelState>
+  /** Bricht einen laufenden Modell-Download ab (T-539). */
+  cancelSttModelDownload: () => Promise<void>
+  /** Entfernt das lokale STT-Modell (T-539). */
+  removeSttModel: () => Promise<import('./tauri-contract').SttModelState>
+  onSttModelProgress: (cb: (progress: import('./tauri-contract').SttModelProgress) => void) => () => void
 }

@@ -19,6 +19,7 @@ pub const EVENT_FIXED_CONFIG_STATUS: &str = "transcript:fixed-config-status";
 pub const EVENT_CONNECTIVITY_RESULT: &str = "transcript:connectivity-result";
 pub const EVENT_MEETING_DETECTED: &str = "transcript:meeting-detected";
 pub const EVENT_MEETING_ENDED: &str = "transcript:meeting-ended";
+pub const EVENT_STT_MODEL_PROGRESS: &str = "stt:model-progress";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -62,6 +63,17 @@ pub struct FixedConfigStatus {
     pub path: String,
 }
 
+/// Fortschritt des lokalen STT-Modell-Downloads (T-539).
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SttModelProgress {
+    pub downloaded: u64,
+    pub total: u64,
+    /// Bytes, die beim Start schon in der `.part`-Datei lagen.
+    pub resumed_from: u64,
+    pub fraction: f64,
+}
+
 pub fn emit_status(app: &AppHandle, status: &TranscriptStatus) {
     crate::tray::update_recording_indicator(app);
     let _ = app.emit(EVENT_STATUS, status);
@@ -99,4 +111,9 @@ pub fn emit_meeting_detected<T: Serialize + Clone>(app: &AppHandle, payload: &T)
 /// Meldet das Ende einer Meeting-Sitzung an den Renderer (T-513).
 pub fn emit_meeting_ended<T: Serialize + Clone>(app: &AppHandle, payload: &T) {
     let _ = app.emit(EVENT_MEETING_ENDED, payload);
+}
+
+/// Meldet den Fortschritt des Modell-Downloads an den Renderer (T-539).
+pub fn emit_stt_model_progress(app: &AppHandle, payload: &SttModelProgress) {
+    let _ = app.emit(EVENT_STT_MODEL_PROGRESS, payload);
 }
