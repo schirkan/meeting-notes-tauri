@@ -11,6 +11,8 @@ dist/
 
 # ===== Rust STT-Worker (stt-worker/) =====
 stt-worker/target/
+# Logdateien der lokalen Laeufe (Modell-Download, Tests)
+temp/*.log
 
 # ===== C# Sidecar (.NET) =====
 sidecar/bin/
