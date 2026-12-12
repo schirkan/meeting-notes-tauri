@@ -22,19 +22,19 @@ Diese Spezifikation ist die **Windows-Variante** von `../meeting-notes/SPEC-v0.1
 
 ---
 
-## Stand der Specs (Abgleich 11.12.2026)
+## Stand der Specs (Abgleich 12.12.2026)
 
 Die Checkboxen wurden gegen den **Code** geprueft, nicht gegen den Spec-Status:
 jeder abgehakte Punkt traegt den Beleg im Klartext (`Beleg: …`), jeder offene
 Punkt nennt den konkreten Grund (`- **offen**: …`). Ergebnis: **60 Specs** als
-`umgesetzt` bzw. `teils umgesetzt` markiert, **39 offene Punkte in 15 Specs**.
+`umgesetzt` bzw. `teils umgesetzt` markiert, **40 offene Punkte in 16 Specs**.
 Vorher waren ueber 70 Checkboxen offen, obwohl die Funktion ueberwiegend fertig
 und verifiziert war - die Specs sind jetzt mit dem Stand der Implementierung
 deckungsgleich.
 
 _Dieser Abschnitt wird von `npm run docs:specs` aus den Spec-Dateien erzeugt._
 
-### Offen und braucht deinen Rechner (24 Punkte)
+### Offen und braucht deinen Rechner (27 Punkte)
 
 | Spec | Punkt |
 |---|---|
@@ -62,8 +62,11 @@ _Dieser Abschnitt wird von `npm run docs:specs` aus den Spec-Dateien erzeugt._
 | T-540 | Verhalten bei deutsch-englisch gemischten Meetings dokumentiert. |
 | T-540 | Wort- und Segmentzeiten aus Token-Timestamps abgeleitet und gegen die Audiospur geprueft, dami… |
 | T-540 | Clean-Machine-Nachweis: Download mit Resume und Pruefsumme, Offline-Betrieb ohne Netz, Entfern… |
+| T-541 | Chunk-Geometrie fuer den Live-Betrieb festgelegt: `left_ms`, `chunk_ms`, `right_ms`. |
+| T-541 | Verhalten bei Rueckstau festgelegt: Geometrie vergroessern, zweite Quelle zurueckstellen oder… |
+| T-541 | Grenze der Audio-Warteschlange und die Timeouts festgelegt. |
 
-### Offen als bewusste Entscheidung (15 Punkte)
+### Offen als bewusste Entscheidung (13 Punkte)
 
 | Spec | Punkt | Warum offen |
 |---|---|---|
@@ -75,13 +78,11 @@ _Dieser Abschnitt wird von `npm run docs:specs` aus den Spec-Dateien erzeugt._
 | T-513 | Fenster-/Applikations-Fallback nur bei nachgewiesenem Bedarf ergaenze… | Der Nutzer bestaetigte am 28.11.2026, dass Teams funktioniert. Fuer den bestaetigten Teams-Fall ist kein Fallback noetig; daraus… |
 | T-520 | Kosten-, Qualitaets-, Proxy- und Portable-Nachweise fuer die MAI-Frei… | Der Nutzer hat den Freigabevorbehalt am 28.11.2026 bestaetigt. Die separat abgefragten Nachweise in… |
 | T-523 | Laufzeitnachweis fuer die experimentellen Modelle auf Windows x64. | Laut Nutzerrueckmeldung vom 28.11.2026 ist die SAPI-Qualitaet weiterhin sehr schlecht. Quellenisolation, Dauerlauf und WebView2-M… |
-| T-539 | Modell und Laufzeit gewaehlt: transcribe-cpp mit nemotron-labs-unifie… | Nutzerentscheidung nach den Messungen in [T-540](./T-540-parakeet-v3-machbarkeit-und-abnahme.md). |
-| T-539 | Ort der Inferenz festgelegt: C#-Sidecar mit NuGet, C#-Sidecar mit P/I… | Roh-Audio darf nicht ueber IPC laufen; die Variante im Tauri-Main braucht einen zweiten Capture-Pfad. |
+| T-539 | Zwei Audioquellen gleichzeitig im Live-Betrieb: Strategie festgelegt. | zwei parallele Worker erreichen auf dem Zielrechner nur 0,55x bis 0,74x Echtzeit; moeglich sind groessere Geometrie, Zurueckstell… |
 | T-539 | Lizenz der gewaehlten Modelle geprueft: OpenMDW-1.1 und NVIDIA Open M… | juristische Pruefung, keine Messung und keine Rechtsberatung. |
 | T-539 | Zielordner des Modells festgelegt: neben der EXE im Portable-Sinne od… | Nutzerentscheidung; AppData ist bei Schreibrechten robuster, der Portable-Ordner macht Entfernen und Weitergabe einfacher. |
 | T-539 | Protokollversion zwischen App und Sidecar fuer den neuen Provider fes… | [T-201](./T-201-json-lines-protokoll-tauri-zu-sidecar.md) verlangt exakt 2.0.0; entweder bleibt es dabei oder die Version wird be… |
 | T-539 | Sprechererkennung bleibt fuer das Modell deaktiviert. | die Parakeet-Varianten trennen keine Sprecher; die naheliegenden Sortformer-Modelle sind teils nicht-kommerziell lizenziert (CC-B… |
-| T-539 | Interim-Texte und ihr Commit-Verhalten festgelegt. | haengt an der Streaming-Messung in [T-540](./T-540-parakeet-v3-machbarkeit-und-abnahme.md). |
 
 ### Nächste Schritte auf dem Zielrechner
 
@@ -377,6 +378,7 @@ generierte Uebersicht im Abschnitt **Stand der Specs** fasst offene Punkte zusam
 - [T-524: Windows-Spracherkennung ohne Azure-Zugangsdaten - API-Auswahl und Abnahme](./specs/T-524-native-windows-stt-machbarkeit.md)
 - [T-539: Parakeet-Familie als lokales STT-Modell mit Download bei Bedarf](./specs/T-539-parakeet-v3-lokales-stt-modell.md)
 - [T-540: Parakeet-Familie - Machbarkeit, Messung und Abnahme](./specs/T-540-parakeet-v3-machbarkeit-und-abnahme.md)
+- [T-541: STT-Worker - transcribe.cpp in eigenem Prozess](./specs/T-541-stt-worker-transcribe-cpp-prozess.md)
 
 ### Orchestrierung und Persistenz
 - [T-300: Tauri-Main](./specs/T-300-tauri-main-als-orchestrator.md)

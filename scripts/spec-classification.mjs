@@ -26,5 +26,6 @@ export const NEEDS_TARGET_MACHINE = new Set([
   'T-522-mai-transcribe-machbarkeit-kosten-abnahme.md',
   'T-524-native-windows-stt-machbarkeit.md',
   'T-525-batch-transkription-und-lokale-aufnahme.md',
-  'T-540-parakeet-v3-machbarkeit-und-abnahme.md'
+  'T-540-parakeet-v3-machbarkeit-und-abnahme.md',
+  'T-541-stt-worker-transcribe-cpp-prozess.md'
 ])

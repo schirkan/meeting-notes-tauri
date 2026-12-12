@@ -1,7 +1,7 @@
 # T-539: Parakeet-Familie als lokales STT-Modell mit Download bei Bedarf
 
 ## Kontext
-Status: geplant (7 Punkte offen)
+Status: geplant (5 Punkte offen)
 Prioritaet: mittel
 Datum: 11.12.2026, ergaenzt 11.12.2026 (Laufzeit- und Live-Alternativen)
 Abhaengigkeiten: [T-523: Provider-Vertrag](./T-523-native-windows-stt-provider.md), [T-525: Batch und lokale Aufnahme](./T-525-batch-transkription-und-lokale-aufnahme.md), [T-201: JSON-Lines-Protokoll](./T-201-json-lines-protokoll-tauri-zu-sidecar.md), [T-306: Proxy-Transport](./T-306-proxy-aware-azure-transport.md), [T-504: Portable](./T-504-portable-build.md), [T-512: Single-File-Sidecar](./T-512-sidecar-targetframeworks-und-single-file.md)
@@ -12,7 +12,9 @@ Messungen und Abnahmen stehen in [T-540](./T-540-parakeet-v3-machbarkeit-und-abn
 
 Ein lokales Transkriptionsmodell aus der NVIDIA-Parakeet-Familie wird ein weiteres Modell neben Windows SAPI und Web Speech: Live-Transkription und Datei- bzw. Aufnahmetranskription ohne Azure-Zugangsdaten und ohne Netzwerk zur Laufzeit. Das Modell liegt **nicht** im Portable-ZIP, sondern wird einmalig und ausdruecklich vom Nutzer heruntergeladen. Kein automatischer Download, kein stiller Fallback auf ein anderes Modell.
 
-**Live ist nicht mit jedem Modell der Familie moeglich.** Parakeet TDT v3 ist ein Offline-Modell; echtes Streaming gibt es nur bei den Unified- und Nemotron-Varianten. Die Modell- und Laufzeitwahl ist deshalb eine offene Entscheidung (siehe Done When).
+**Live ist nicht mit jedem Modell der Familie moeglich.** Parakeet TDT v3 ist ein Offline-Modell; echtes Streaming gibt es nur bei den Unified- und Nemotron-Varianten.
+
+**Entschieden am 12.12.2026:** `nemotron-labs-unified-asr-0.6b` (Q8_0, GGUF) mit `transcribe-cpp` 0.6.0 in einem eigenen Worker-Prozess; siehe [T-541](./T-541-stt-worker-transcribe-cpp-prozess.md) und [Messbericht](../context/parakeet-streaming-report.md). Parakeet TDT v3 bleibt die genauere Offline-Alternative.
 
 ## Modelle (Stand 11.12.2026, live geprueft)
 
@@ -93,13 +95,14 @@ Wie in [T-525](./T-525-batch-transkription-und-lokale-aufnahme.md): eine oder zw
 - Keine weiteren Modelle in dieser Spec.
 
 ## Done When
-- [ ] Modell und Laufzeit gewaehlt: transcribe-cpp mit nemotron-labs-unified (beste Deutsch-Qualitaet, buffered Streaming), sherpa-onnx mit nemotron-3.5 (kleinster Eingriff, schlechteres Deutsch) oder Parakeet TDT v3 mit VAD-Chunking (genauestes Modell, kein Streaming). - **offen**: Nutzerentscheidung nach den Messungen in [T-540](./T-540-parakeet-v3-machbarkeit-und-abnahme.md).
-- [ ] Ort der Inferenz festgelegt: C#-Sidecar mit NuGet, C#-Sidecar mit P/Invoke auf transcribe.cpp oder Rust im Tauri-Main mit Audio-Capture in Rust. - **offen**: Roh-Audio darf nicht ueber IPC laufen; die Variante im Tauri-Main braucht einen zweiten Capture-Pfad.
+- [x] Modell und Laufzeit gewaehlt: `nemotron-labs-unified-asr-0.6b` (Q8_0, GGUF) mit `transcribe-cpp` 0.6.0. Beleg: Nutzerentscheidung vom 12.12.2026, Spike in `stt-worker/src/main.rs`, [Messbericht](../context/parakeet-streaming-report.md).
+- [x] Ort der Inferenz festgelegt: eigener Worker-Prozess `MeetingNotes.Stt.exe`, der Tauri-Main linkt die Engine nicht. Beleg: [T-541](./T-541-stt-worker-transcribe-cpp-prozess.md).
+- [x] Interim-Texte werden angeboten; der Worker liefert `committed` pro Chunk, `tentative` blieb im Spike leer. Beleg: Spike-Lauf am 12.12.2026, siehe [Messbericht](../context/parakeet-streaming-report.md).
+- [ ] Zwei Audioquellen gleichzeitig im Live-Betrieb: Strategie festgelegt. - **offen**: zwei parallele Worker erreichen auf dem Zielrechner nur 0,55x bis 0,74x Echtzeit; moeglich sind groessere Geometrie, Zurueckstellen der zweiten Quelle oder Transkription nach dem Stop.
 - [ ] Lizenz der gewaehlten Modelle geprueft: OpenMDW-1.1 und NVIDIA Open Model License neben CC-BY-4.0. - **offen**: juristische Pruefung, keine Messung und keine Rechtsberatung.
 - [ ] Zielordner des Modells festgelegt: neben der EXE im Portable-Sinne oder unter `%LOCALAPPDATA%`. - **offen**: Nutzerentscheidung; AppData ist bei Schreibrechten robuster, der Portable-Ordner macht Entfernen und Weitergabe einfacher.
 - [ ] Protokollversion zwischen App und Sidecar fuer den neuen Provider festgelegt. - **offen**: [T-201](./T-201-json-lines-protokoll-tauri-zu-sidecar.md) verlangt exakt 2.0.0; entweder bleibt es dabei oder die Version wird bewusst erhoeht.
 - [ ] Sprechererkennung bleibt fuer das Modell deaktiviert. - **offen**: die Parakeet-Varianten trennen keine Sprecher; die naheliegenden Sortformer-Modelle sind teils nicht-kommerziell lizenziert (CC-BY-NC-4.0), das ist eine Lizenzfrage und keine Messfrage.
-- [ ] Interim-Texte und ihr Commit-Verhalten festgelegt. - **offen**: haengt an der Streaming-Messung in [T-540](./T-540-parakeet-v3-machbarkeit-und-abnahme.md).
 
 ## Verifikation
 

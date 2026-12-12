@@ -1,0 +1,30 @@
+[package]
+name = "meeting-notes-stt"
+version = "0.3.3"
+edition = "2021"
+rust-version = "1.90"
+description = "Meeting Notes STT worker: transcribe.cpp (ggml) in a separate process, driven by the Tauri main process over JSON lines"
+license = "MIT"
+publish = false
+
+[[bin]]
+# Rust erlaubt keine Punkte im Binarnamen; das Packaging benennt die EXE nach
+# MeetingNotes.Stt.exe um, passend zu MeetingNotes.exe und MeetingNotes.Sidecar.exe.
+name = "MeetingNotesStt"
+path = "src/main.rs"
+
+[dependencies]
+# Static CPU build of transcribe.cpp (ggml). No backend features: the portable
+# deliverable must not depend on a GPU SDK or on loadable backend modules.
+transcribe-cpp = { version = "0.6.0", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+hound = "3"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"
+panic = "abort"

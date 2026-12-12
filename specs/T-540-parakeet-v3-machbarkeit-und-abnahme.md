@@ -19,6 +19,10 @@ Diese Spec sammelt die Nachweise, die nur auf echter Hardware und mit echten Mee
 - **Frontend-Risiko:** Sehr leise Eingaben lieferten mit dem bisherigen sherpa-onnx-Frontend ein leeres Transkript; [PR 4024](https://github.com/k2-fsa/sherpa-onnx/pull/4024) gleicht das Frontend an NeMo an.
 - **Zeitstempel:** Im ONNX- und GGUF-Pfad gibt es Token-Timestamps; Wortgrenzen muessen abgeleitet werden.
 
+## Messstand 12.12.2026
+
+Der erste Spike des Worker-Crates ist gelaufen; die Zahlen stehen in `context/parakeet-streaming-report.md` (lokal, nicht im Repo). Auf dem Zielrechner (Intel N97, 4 Kerne) traegt ein einzelner Stream mit der Geometrie 2800/2080/2080 ms 1,20x bis 1,40x Echtzeit, der erste Text erscheint nach 4.160 ms. Offline liegt der Faktor bei 2,05x bis 4,02x. Zwei parallele Worker kommen auf 0,55x bis 0,74x. Die Checkboxen unten bleiben offen, weil sie echte Meetings, WASAPI-Capture und eine Clean Machine verlangen.
+
 ## Messverfahren
 
 1. Referenzmaterial: vorhandene Meeting-WAVs aus dem Zielordner (16 kHz, PCM16, mono, Mic und Speaker getrennt) sowie ein 30-Minuten-Lauf mit echter Meeting-App.

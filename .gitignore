@@ -9,6 +9,9 @@ dist/
 .vite/
 *.tsbuildinfo
 
+# ===== Rust STT-Worker (stt-worker/) =====
+stt-worker/target/
+
 # ===== C# Sidecar (.NET) =====
 sidecar/bin/
 sidecar/obj/
