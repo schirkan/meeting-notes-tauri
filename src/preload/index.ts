@@ -14,6 +14,7 @@ import {
   TAURI_COMMANDS,
   TAURI_EVENTS,
   type ConnectivityResultEvent,
+  type LocalTranscript,
   type SidecarCrashedPayload,
   type SttModelProgress,
   type SttModelState
@@ -108,7 +109,9 @@ const api: TranscriptApi = {
   cancelSttModelDownload: () => invoke<void>(TAURI_COMMANDS.cancelSttModelDownload),
   removeSttModel: () => invoke<SttModelState>(TAURI_COMMANDS.removeSttModel),
   onSttModelProgress: (cb) =>
-    subscribe<SttModelProgress>(TAURI_EVENTS.sttModelProgress, cb)
+    subscribe<SttModelProgress>(TAURI_EVENTS.sttModelProgress, cb),
+  transcribeLocalFile: (path, language) =>
+    invoke<LocalTranscript>(TAURI_COMMANDS.transcribeLocalFile, { path, language })
 }
 
   // Sidecar crash event is not part of TranscriptApi (it's a Tauri-internal

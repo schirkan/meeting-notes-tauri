@@ -168,4 +168,6 @@ export interface TranscriptApi {
   /** Entfernt das lokale STT-Modell (T-539). */
   removeSttModel: () => Promise<import('./tauri-contract').SttModelState>
   onSttModelProgress: (cb: (progress: import('./tauri-contract').SttModelProgress) => void) => () => void
+  /** Transkribiert eine WAV-Datei mit dem lokalen Modell (T-541). */
+  transcribeLocalFile: (path: string, language?: string) => Promise<import('./tauri-contract').LocalTranscript>
 }

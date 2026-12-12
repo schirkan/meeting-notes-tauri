@@ -33,7 +33,8 @@ export const TAURI_COMMANDS = {
   getSttModelState: 'get_stt_model_state',
   downloadSttModel: 'download_stt_model',
   cancelSttModelDownload: 'cancel_stt_model_download',
-  removeSttModel: 'remove_stt_model'
+  removeSttModel: 'remove_stt_model',
+  transcribeLocalFile: 'transcribe_local_file'
 } as const
 
 export type TauriCommand = (typeof TAURI_COMMANDS)[keyof typeof TAURI_COMMANDS]
@@ -84,6 +85,21 @@ export interface SttModelProgress {
   total: number
   resumedFrom: number
   fraction: number
+}
+
+/** Ein Segment einer lokalen Transkription (T-541). */
+export interface LocalTranscriptSegment {
+  t0Ms: number
+  t1Ms: number
+  text: string
+}
+
+/** Ergebnis einer lokalen Dateitranskription (T-541). */
+export interface LocalTranscript {
+  text: string
+  language: string | null
+  segments: LocalTranscriptSegment[]
+  tokenCount: number
 }
 
 /** Wird nach test_azure_connectivity als Bridge-Event emittiert. */

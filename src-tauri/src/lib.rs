@@ -128,6 +128,7 @@ pub fn run() {
             stt_commands::download_stt_model,
             stt_commands::cancel_stt_model_download,
             stt_commands::remove_stt_model,
+            stt_commands::transcribe_local_file,
         ])
         .build(tauri::generate_context!())
         .expect("error while running Meeting Notes")

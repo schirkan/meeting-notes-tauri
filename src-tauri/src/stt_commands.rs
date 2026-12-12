@@ -13,6 +13,7 @@ use tauri::{AppHandle, Manager, State};
 use crate::events::{self, SttModelProgress};
 use crate::settings;
 use crate::stt_model::{self, ModelManifest, NEMOTRON_UNIFIED_Q8};
+use crate::stt_worker::{SttWorker, FILE_TIMEOUT};
 
 /// State of the single model download.
 #[derive(Default)]
@@ -165,6 +166,77 @@ pub async fn remove_stt_model(
     let dir = model_dir(&app)?;
     stt_model::remove(&dir, &NEMOTRON_UNIFIED_Q8).map_err(|error| error.to_string())?;
     Ok(state_for(&dir, &NEMOTRON_UNIFIED_Q8, false))
+}
+
+/// One segment of a local transcript with its time range in milliseconds.
+#[derive(Clone, Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalTranscriptSegment {
+    pub t0_ms: i64,
+    pub t1_ms: i64,
+    pub text: String,
+}
+
+/// The result of a local file transcription.
+#[derive(Clone, Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalTranscript {
+    pub text: String,
+    pub language: Option<String>,
+    pub segments: Vec<LocalTranscriptSegment>,
+    pub token_count: usize,
+}
+
+/// Transcribes a 16 kHz mono PCM16 WAV file with the local model.
+///
+/// The worker is started for the job and stopped afterwards; the app keeps no
+/// worker between calls. The model must be installed.
+#[tauri::command]
+pub async fn transcribe_local_file(
+    app: AppHandle,
+    path: String,
+    language: Option<String>,
+) -> Result<LocalTranscript, String> {
+    let dir = model_dir(&app)?;
+    if !stt_model::is_installed(&dir, &NEMOTRON_UNIFIED_Q8) {
+        return Err("Download the local model before transcribing a file.".into());
+    }
+    let source = PathBuf::from(&path);
+    if !source.is_file() {
+        return Err(format!("The audio file was not found: {path}"));
+    }
+    let model_path = stt_model::model_path(&dir, &NEMOTRON_UNIFIED_Q8);
+    let mut worker = SttWorker::spawn(&app)
+        .await
+        .map_err(|error| error.to_string())?;
+    let result = async {
+        worker
+            .load(&model_path, 0)
+            .await
+            .map_err(|error| error.to_string())?;
+        let file = worker
+            .transcribe_file("local-file", &source, language.as_deref(), FILE_TIMEOUT)
+            .await
+            .map_err(|error| error.to_string())?;
+        Ok::<LocalTranscript, String>(LocalTranscript {
+            text: file.transcript.text.clone(),
+            language: file.transcript.language.clone(),
+            segments: file
+                .transcript
+                .segments
+                .iter()
+                .map(|segment| LocalTranscriptSegment {
+                    t0_ms: segment.t0_ms,
+                    t1_ms: segment.t1_ms,
+                    text: segment.text.clone(),
+                })
+                .collect(),
+            token_count: file.transcript.tokens.len(),
+        })
+    }
+    .await;
+    let _ = worker.shutdown().await;
+    result
 }
 
 #[cfg(test)]
