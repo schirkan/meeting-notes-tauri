@@ -60,6 +60,16 @@ if (args.Contains("--batch-only"))
     Console.WriteLine($"PASS: {assertions} batch assertions (synthetic WAV and no Azure requests or audio devices).");
     return;
 }
+if (args.Contains("--local-stt-only"))
+{
+    await LocalSttValidation.RunBinaryAsync(sidecar, start =>
+    {
+        ProbeSelfContained(start);
+        foreach (var variable in variables) start.Environment.Remove(variable);
+    }, Check);
+    Console.WriteLine($"PASS: {assertions} local STT assertions (no Azure requests and no online calls).");
+    return;
+}
 if (args.Contains("--sapi-only"))
 {
     SapiValidation.Run(Check);

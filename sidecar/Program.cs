@@ -121,6 +121,10 @@ if (argsMap.ContainsKey("--test-sapi"))
     return await WindowsSapi.ProbeAsync(argsMap.GetValueOrDefault("--language") ?? "de-DE");
 if (!argsMap.ContainsKey("--transcribe-batch") && argsMap.GetValueOrDefault("--recognition-provider") == "windows-sapi")
     return await WindowsSapi.RunAsync(argsMap);
+// T-541: Der lokale STT-Worker rechnet. Der Sidecar nimmt nur auf und
+// reicht das PCM weiter - ohne Azure, ohne SAPI, ohne eigene Erkennung.
+if (!argsMap.ContainsKey("--transcribe-batch") && argsMap.GetValueOrDefault("--recognition-provider") == "local-stt")
+    return await LocalAudioForwarder.RunAsync(argsMap);
 
 Logger.ConfigureSecrets(
     argsMap.GetValueOrDefault("--speech-key"),
@@ -167,7 +171,7 @@ Logger.Event("handshake", new
 });
 if (argsMap.GetValueOrDefault("--recognition-provider") is not (null or "azure"))
 {
-    Logger.Error("SIDECAR_START_FAILED", "Unsupported --recognition-provider; expected azure or windows-sapi.");
+    Logger.Error("SIDECAR_START_FAILED", "Unsupported --recognition-provider; expected azure, windows-sapi or local-stt.");
     return 11;
 }
 
