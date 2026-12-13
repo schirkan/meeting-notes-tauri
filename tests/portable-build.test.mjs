@@ -15,10 +15,13 @@ for (const extraDll of [false, true]) {
     try {
       const publish = join(fixture, 'src-tauri', 'target', 'sidecar-publish')
       const release = join(fixture, 'src-tauri', 'target', 'release')
+      const worker = join(fixture, 'stt-worker', 'target', 'release')
       const portable = join(fixture, 'dist', 'portable')
-      for (const dir of [publish, release, portable]) mkdirSync(dir, { recursive: true })
+      for (const dir of [publish, release, worker, portable]) mkdirSync(dir, { recursive: true })
       writeFileSync(join(release, 'MeetingNotes.exe'), 'app')
       writeFileSync(join(publish, 'MeetingNotes.Sidecar.exe'), 'sidecar')
+      // T-541: Der lokale STT-Worker gehoert in das Paket.
+      writeFileSync(join(worker, 'MeetingNotesStt.exe'), 'worker')
       writeFileSync(join(fixture, 'MeetingNotes.config.example.json'), '{}')
       writeFileSync(join(portable, 'previous-output'), 'preserve on failure')
       if (extraDll) writeFileSync(join(publish, 'dependency.dll'), 'unexpected')
@@ -33,10 +36,10 @@ for (const extraDll of [false, true]) {
       } else {
         assert.equal(result.status, 0, result.stderr)
         assert.deepEqual(readdirSync(portable).sort(), [
-          'MeetingNotes.Sidecar.exe', 'MeetingNotes.config.example.json', 'MeetingNotes.exe', 'SHA256SUMS'
+          'MeetingNotes.Sidecar.exe', 'MeetingNotes.config.example.json', 'MeetingNotes.exe', 'MeetingNotesStt.exe', 'SHA256SUMS'
         ].sort())
         const lines = readFileSync(join(portable, 'SHA256SUMS'), 'utf8').trim().split('\n')
-        assert.equal(lines.length, 3)
+        assert.equal(lines.length, 4)
         for (const line of lines) {
           const [hash, file] = line.split('  ')
           assert.equal(hash, createHash('sha256').update(readFileSync(join(portable, file))).digest('hex'))
