@@ -6,7 +6,8 @@ export function hasIdentifiedSpeaker(segment: TranscriptSegment): boolean {
 }
 
 export function formatTranscriptSource(source: TranscriptSegment['source']): string {
-  return source === 'mic' ? 'Mic' : source === 'speaker' ? 'Speaker Loopback' : ''
+  // T-541: Im Transkript steht nur noch "Speaker" statt "Speaker Loopback".
+  return source === 'mic' ? 'Mic' : source === 'speaker' ? 'Speaker' : ''
 }
 
 export function getSpeakerKey(segment: Pick<TranscriptSegment, 'source' | 'speaker'>): string {

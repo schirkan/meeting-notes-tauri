@@ -1732,7 +1732,7 @@ test('more than 500 unattributed finals stay distinct in the UI, clipboard and M
     await page.getByText('Long meeting row 524.', { exact: true }).waitFor()
     assert.equal(await rows.count(), 525)
     assert.equal(await rows.first().locator('.speaker-badge').innerText(), 'Mic')
-    assert.equal(await rows.last().locator('.speaker-badge').innerText(), 'Speaker Loopback')
+    assert.equal(await rows.last().locator('.speaker-badge').innerText(), 'Speaker')
     assert.equal(await rows.locator('.speaker-editor button').count(), 0)
     await page.getByRole('button', { name: 'Copy transcript', exact: true }).click()
     await page.waitForFunction(() => !!window.lastCopiedSegments)
@@ -1745,7 +1745,7 @@ test('more than 500 unattributed finals stay distinct in the UI, clipboard and M
     const lines = markdown.split('\n').filter((line) => line.startsWith('- ['))
     assert.equal(lines.length, 525)
     assert.match(lines[0], /Mic: Long meeting row 0\.$/)
-    assert.match(lines.at(-1), /Speaker Loopback: Long meeting row 524\.$/)
+    assert.match(lines.at(-1), /Speaker: Long meeting row 524\.$/)
   } finally { await page.close() }
 })
 
@@ -2620,7 +2620,7 @@ test('the speaker label stays with two sources even without speaker recognition'
   try {
     await emitSourceOnlySegments(page, 'mic', 'source-1')
     await emitSourceOnlySegments(page, 'speaker', 'source-2')
-    assert.deepEqual(await page.locator('.speaker-badge').allTextContents(), ['Mic', 'Speaker Loopback'])
+    assert.deepEqual(await page.locator('.speaker-badge').allTextContents(), ['Mic', 'Speaker'])
     assert.ok(await page.getByRole('button', { name: 'Speaker mapping show' }).isEnabled())
   } finally { await page.close() }
 })

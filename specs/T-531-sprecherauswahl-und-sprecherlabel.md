@@ -7,7 +7,7 @@ Abhaengigkeiten: T-507, T-525, T-530
 
 Jede Zeile des Transkripts traegt links ein Sprecherlabel: den erkannten
 Sprecher ("Guest-1") oder, solange kein Sprecher erkannt wurde, den Namen der
-Audioquelle ("Mic", "Speaker Loopback"). Die Sprecherauswahl in der zweiten
+Audioquelle ("Mic", "Speaker"). Die Sprecherauswahl in der zweiten
 Toolbar oeffnet die Zuordnung der Sprecher zu Anzeigenamen.
 
 Ohne Sprechererkennung und mit genau einer aktiven Audioquelle trägt beides
