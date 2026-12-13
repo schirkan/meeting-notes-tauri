@@ -763,8 +763,9 @@ test('native model selection applies the matrix and saves without Azure credenti
     const dialog = page.getByRole('dialog', { name: 'Settings', exact: true })
     const live = page.getByRole('region', { name: 'Record a meeting' })
     const model = live.getByLabel('Transcription model')
+    // T-541: Das lokale Modell laeuft im Worker und ist eine Live-Option.
     assert.deepEqual(await model.locator('option').allTextContents(), [
-      'Azure Speech (standard)', 'Azure MAI Transcribe (Preview)', 'Windows SAPI (Experimental)', 'Web Speech API (Experimental)'
+      'Azure Speech (standard)', 'Azure MAI Transcribe (Preview)', 'Windows SAPI (Experimental)', 'Web Speech API (Experimental)', 'Local model (Experimental)'
     ])
     await model.selectOption('windows-sapi')
     await live.locator('#live-model-heading + select:not(:disabled)').waitFor()
