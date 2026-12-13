@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using NAudio.CoreAudioApi;
@@ -22,6 +23,9 @@ internal static class LocalAudioForwarder
 {
     /// <summary>Der Worker erwartet exakt 16 kHz PCM16 mono.</summary>
     internal const int SampleRate = 16000;
+
+    /// <summary>100 ms PCM16 mono bei 16 kHz: 3.200 Byte.</summary>
+    internal const int FrameBytes = 3200;
 
     internal static async Task<int> RunAsync(IReadOnlyDictionary<string, string?> args)
     {
@@ -64,6 +68,11 @@ internal static class LocalAudioForwarder
         private readonly string? _speakerId;
         private readonly CancellationTokenSource _stop = new();
         private readonly object _gate = new();
+        // T-541: Der Worker verarbeitet 100-ms-Bloecke. Die Aufnahme liefert
+        // kleinere WASAPI-Pakete; ohne Buendelung laeuft seine Warteschlange
+        // ueber und der Stream bricht ab (AUDIO_BACKLOG).
+        private readonly Packer _micPacker = new();
+        private readonly Packer _speakerPacker = new();
         private AudioRecorderSource? _mic;
         private AudioRecorderSource? _speaker;
         private MMDeviceEnumerator? _devices;
@@ -107,8 +116,17 @@ internal static class LocalAudioForwarder
                     _speaker = AudioRecorderSource.Create(
                         device, loopback: true, format, "Speaker-Loopback", includePacketTimestamp: false, Frame("speaker"));
                 }
-                _mic!.CaptureFailed += ex => Fail($"The microphone capture failed: {ex.Message}");
-                _speaker!.CaptureFailed += ex => Fail($"The loopback capture failed: {ex.Message}");
+                // T-541: Nur die Quelle abonnieren, die es gibt. Im lokalen
+                // Modus laeuft nur das Mikrofon; ohne diese Pruefung endet der
+                // Sidecar mit einer NullReference.
+                if (_mic is not null)
+                {
+                    _mic.CaptureFailed += ex => Fail($"The microphone capture failed: {ex.Message}");
+                }
+                if (_speaker is not null)
+                {
+                    _speaker.CaptureFailed += ex => Fail($"The loopback capture failed: {ex.Message}");
+                }
 
                 _ = Task.Run(async () =>
                 {
@@ -146,6 +164,8 @@ internal static class LocalAudioForwarder
                 try { _mic?.Dispose(); } catch (Exception) { }
                 try { _speaker?.Dispose(); } catch (Exception) { }
                 try { _devices?.Dispose(); } catch (Exception) { }
+                // Der Rest des letzten Blocks gehoert noch ins Endtranskript.
+                FlushFrames(discard: false);
                 Logger.Stopped();
             }
         }
@@ -163,18 +183,93 @@ internal static class LocalAudioForwarder
                     lock (_gate)
                     {
                         if (_paused) return;
+                        var packer = stream == "mic" ? _micPacker : _speakerPacker;
+                        packer.Add(pcm, 0, pcm.Length);
+                        while (packer.TryTake(out var block))
+                        {
+                            Logger.Event("audio", new
+                            {
+                                stream,
+                                pcm16_base64 = Convert.ToBase64String(block)
+                            });
+                        }
                     }
-                    Logger.Event("audio", new
-                    {
-                        stream,
-                        pcm16_base64 = Convert.ToBase64String(pcm)
-                    });
                 }
                 catch (Exception ex)
                 {
                     Logger.Error("SIDECAR_UNAVAILABLE", $"The {stream} frame could not be forwarded: {ex.Message}");
                 }
             };
+
+        /// <summary>
+        /// Sendet den Rest der Puffer. Beim Stop gehoert der letzte Rest in das
+        /// Endtranskript, beim Pausieren wird er verworfen, weil der Worker
+        /// den Stream zuruecksetzt.
+        /// </summary>
+        private void FlushFrames(bool discard)
+        {
+            lock (_gate)
+            {
+                FlushBuffer(_micPacker, "mic", discard);
+                FlushBuffer(_speakerPacker, "speaker", discard);
+            }
+        }
+
+        private static void FlushBuffer(Packer packer, string stream, bool discard)
+        {
+            var rest = packer.Drain();
+            if (rest.Length == 0) return;
+            if (!discard)
+            {
+                Logger.Event("audio", new
+                {
+                    stream,
+                    pcm16_base64 = Convert.ToBase64String(rest)
+                });
+            }
+        }
+
+        /// <summary>
+        /// Sammelt beliebig kleine Aufnahmepakete und gibt sie in Bloecken von
+        /// <see cref="FrameBytes"/> weiter.
+        /// </summary>
+        private sealed class Packer
+        {
+            private byte[] _buffer = new byte[FrameBytes * 4];
+            private int _count;
+
+            public void Add(byte[] data, int offset, int count)
+            {
+                if (_count + count > _buffer.Length)
+                {
+                    Array.Resize(ref _buffer, Math.Max(_buffer.Length * 2, _count + count));
+                }
+                Buffer.BlockCopy(data, offset, _buffer, _count, count);
+                _count += count;
+            }
+
+            public bool TryTake(out byte[] frame)
+            {
+                if (_count < FrameBytes)
+                {
+                    frame = Array.Empty<byte>();
+                    return false;
+                }
+                frame = new byte[FrameBytes];
+                Buffer.BlockCopy(_buffer, 0, frame, 0, FrameBytes);
+                Buffer.BlockCopy(_buffer, FrameBytes, _buffer, 0, _count - FrameBytes);
+                _count -= FrameBytes;
+                return true;
+            }
+
+            public byte[] Drain()
+            {
+                var rest = new byte[_count];
+                Buffer.BlockCopy(_buffer, 0, rest, 0, _count);
+                _count = 0;
+                return rest;
+            }
+        }
 
         private void StartCapture()
         {
@@ -200,6 +295,9 @@ internal static class LocalAudioForwarder
                         _paused = true;
                     }
                     StopCapture();
+                    // Der Worker verwirft beim Pausieren seinen Puffer; ein
+                    // halber Block davor wuerde sonst doppelt im Text landen.
+                    FlushFrames(discard: true);
                     Logger.Event("status", new { phase = "paused", running = true });
                     return;
                 case SidecarCommands.Resume:
