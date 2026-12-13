@@ -78,6 +78,9 @@ createInterface({ input: child.stdout }).on('line', (line) => {
     return
   }
   events.push(event)
+  // Fehler des Workers sichtbar machen: sonst wartet der Test vergeblich
+  // auf ein Ereignis, das nie kommen kann.
+  if (event.type === 'error') console.error(`[worker event] ${JSON.stringify(event)}`)
   for (let i = waiters.length - 1; i >= 0; i -= 1) {
     if (waiters[i].predicate(event)) {
       waiters[i].resolve(event)

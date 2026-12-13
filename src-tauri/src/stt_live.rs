@@ -78,6 +78,8 @@ pub struct LiveSession {
     commands: mpsc::Sender<LiveCommand>,
     /// Number of dropped audio frames; a non-zero value means a gap.
     dropped: std::sync::Arc<std::sync::atomic::AtomicU64>,
+    /// Set when the worker has lost the stream; no more audio is accepted.
+    failed: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl LiveSession {
@@ -99,6 +101,10 @@ impl LiveSession {
             .map_err(|e| e.to_string())?;
 
         let writer = worker.writer();
+        // Geteiltes Kennzeichen: der Worker kann den Stream verlieren, dann
+        // nimmt die Sitzung kein Audio mehr an.
+        let failed = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let bridge_failed = failed.clone();
         let (commands, mut command_rx) = mpsc::channel::<LiveCommand>(COMMAND_QUEUE);
         let (event_tx, mut event_rx) = mpsc::unbounded_channel::<WorkerEvent>();
 
@@ -201,7 +207,20 @@ impl LiveSession {
                                 }
                             }
                             WorkerEvent::Error { code, message, .. } => {
-                                emit_error(&handle, &code, &message);
+                                // Ein Stream-Verlust beendet die Sitzung: danach
+                                // wuerde jedes Frame einen neuen Fehler ausloesen.
+                                let fatal = ends_the_stream(&code);
+                                if fatal
+                                    && !bridge_failed.swap(true, std::sync::atomic::Ordering::SeqCst)
+                                {
+                                    emit_error(
+                                        &handle,
+                                        "STT_STREAM_LOST",
+                                        "The local transcription lost the audio stream. The recording continues, but no further text arrives from the local model.",
+                                    );
+                                } else if !fatal {
+                                    emit_error(&handle, &code, &message);
+                                }
                                 if let Some(reply) = pending_finalize.take() {
                                     let _ = reply.send(Err(message));
                                 }
@@ -217,6 +236,7 @@ impl LiveSession {
             stream_id,
             commands,
             dropped: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
+            failed,
         })
     }
 
@@ -230,6 +250,9 @@ impl LiveSession {
     /// the frame and counts it; the caller can report the gap.
     pub fn audio(&self, stream: &str, pcm: Vec<u8>) -> bool {
         if stream != self.stream_id || pcm.is_empty() {
+            return false;
+        }
+        if self.failed.load(std::sync::atomic::Ordering::SeqCst) {
             return false;
         }
         match self.commands.try_send(LiveCommand::Audio(pcm)) {
@@ -300,6 +323,15 @@ fn build_final_segments(
             confidence: None,
         })
         .collect()
+}
+
+/// True, wenn der Fehler den Stream beendet: danach kommen nur noch
+/// weitere Fehler, aber kein Text mehr.
+fn ends_the_stream(code: &str) -> bool {
+    matches!(
+        code,
+        "AUDIO_BACKLOG" | "UNKNOWN_STREAM" | "STREAM_CLOSED" | "STREAM_FAILED"
+    )
 }
 
 fn emit_error(app: &AppHandle, code: &str, message: &str) {

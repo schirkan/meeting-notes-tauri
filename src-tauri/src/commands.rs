@@ -590,7 +590,9 @@ async fn stop_recording_inner(
                 state,
                 DebugLogEntrySource::Main,
                 DebugLogEntryLevel::Warn,
-                format!("local stt: {dropped} audio frames were dropped; the transcript has a gap."),
+                format!(
+                    "local stt: {dropped} audio frames were dropped; the transcript has a gap."
+                ),
             );
         }
         if let Err(error) = session.finalize().await {
