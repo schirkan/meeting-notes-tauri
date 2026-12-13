@@ -16,6 +16,7 @@ mod settings;
 mod sidecar;
 mod state;
 pub mod stt_commands;
+pub mod stt_live;
 pub mod stt_model;
 pub mod stt_worker;
 mod tray;
@@ -44,6 +45,7 @@ pub fn run() {
         .manage(Mutex::new(autostart::RecordingLifecycle::default()))
         .manage(Arc::new(Mutex::new(None::<SidecarHandle>)) as SidecarCache)
         .manage(stt_commands::SttModelDownload::default())
+        .manage(stt_live::LiveSttState::default())
         .setup(|app| {
             let handle = app.handle().clone();
             let state = handle.state::<AppState>();

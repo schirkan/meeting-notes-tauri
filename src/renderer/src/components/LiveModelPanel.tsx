@@ -1,5 +1,5 @@
-import type { SpeechModel, UserSettings } from '@shared/config-contract'
-import { LIVE_MODELS, type meetingSpeechFeatures } from '@shared/speech-models'
+import type { UserSettings } from '@shared/config-contract'
+import { LIVE_MODELS, type LiveSpeechModel, type meetingSpeechFeatures } from '@shared/speech-models'
 import { SpeechLanguageOptions } from './SpeechLanguageOptions'
 
 type Props = {
@@ -8,7 +8,7 @@ type Props = {
   disabled: boolean
   azureInterim: boolean
   setSettings: React.Dispatch<React.SetStateAction<UserSettings>>
-  onModelChange: (model: SpeechModel) => void
+  onModelChange: (model: LiveSpeechModel) => void
   onAzureInterimChange: (enabled: boolean) => void
 }
 
@@ -20,7 +20,7 @@ export function LiveModelPanel({ features, settings, disabled, azureInterim, set
     <h3 id="live-model-heading">Transcription model</h3>
     <select value={model} aria-labelledby="live-model-heading" disabled={disabled} onChange={(event) => {
       const value = event.currentTarget.value
-      const next = (Object.keys(LIVE_MODELS) as SpeechModel[]).find((key) => key === value)
+      const next = (Object.keys(LIVE_MODELS) as LiveSpeechModel[]).find((key) => key === value)
       if (next) onModelChange(next)
     }}>
       {model === 'unsupported' && <option value="unsupported" disabled>Unsupported model</option>}

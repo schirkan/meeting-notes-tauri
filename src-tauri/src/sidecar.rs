@@ -40,6 +40,10 @@ pub struct SidecarOptions {
     pub sample_rate: u32,
     #[serde(default)]
     pub use_sapi: bool,
+    /// T-541: Der Sidecar leitet das PCM an den lokalen STT-Worker weiter
+    /// und erkennt selbst nichts.
+    #[serde(default)]
+    pub use_local_stt: bool,
     #[serde(default)]
     pub transcription: crate::settings::TranscriptionSettings,
     #[serde(
@@ -284,7 +288,11 @@ pub async fn start<R: Runtime>(
             options.auto_language_detection,
             options.interim_results,
         ));
-    if options.use_sapi {
+    if options.use_local_stt {
+        // Der lokale Modus braucht weder Azure noch SAPI: der Sidecar
+        // nimmt nur auf und reicht das PCM weiter (T-541).
+        command = command.args(["--recognition-provider", "local-stt"]);
+    } else if options.use_sapi {
         command = command.args(["--recognition-provider", "windows-sapi"]);
     } else {
         command = command.args(["--speech-model", options.speech_model.as_str()]);

@@ -213,6 +213,8 @@ pub enum RecognitionProvider {
     Azure,
     WindowsSapi,
     WebSpeech,
+    /// Lokales Modell im eigenen Worker-Prozess (T-541).
+    LocalStt,
     Unsupported,
 }
 
@@ -230,6 +232,7 @@ impl RecognitionProvider {
             Self::Azure => "azure",
             Self::WindowsSapi => "windows-sapi",
             Self::WebSpeech => "web-speech",
+            Self::LocalStt => "local-stt",
             Self::Unsupported => "unsupported",
         }
     }
@@ -246,6 +249,7 @@ pub(crate) fn parse_provider(value: Option<&str>) -> RecognitionProvider {
         Some("azure") => RecognitionProvider::Azure,
         Some("windows-sapi") => RecognitionProvider::WindowsSapi,
         Some("web-speech") => RecognitionProvider::WebSpeech,
+        Some("local-stt") => RecognitionProvider::LocalStt,
         _ => RecognitionProvider::Unsupported,
     }
 }

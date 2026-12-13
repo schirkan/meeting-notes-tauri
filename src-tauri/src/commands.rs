@@ -269,11 +269,29 @@ async fn start_recording_with_origin(
                 .map_err(|e| e.to_string())?;
         (handle, false, Some(recording))
     } else {
+        let language = user.language.clone();
         let options = recording_options(azure, user)?;
         let use_sapi = options.use_sapi;
-        let handle = sidecar::start(app, options)
-            .await
-            .map_err(|e| e.to_string())?;
+        // T-541: Der lokale Worker laeuft vor dem Sidecar, damit das
+        // erste Audio nicht ins Leere geht. Scheitert der Sidecar, geht
+        // der Worker wieder zu Ende.
+        let local_session = if options.use_local_stt {
+            Some(start_local_stt_session(app, &language).await?)
+        } else {
+            None
+        };
+        let handle = match sidecar::start(app, options).await {
+            Ok(handle) => handle,
+            Err(error) => {
+                if let Some(session) = local_session {
+                    session.shutdown().await;
+                }
+                return Err(error.to_string());
+            }
+        };
+        if let Some(session) = local_session {
+            app.state::<crate::stt_live::LiveSttState>().set(session);
+        }
         (handle, use_sapi, None)
     };
 
@@ -333,6 +351,21 @@ async fn start_recording_with_origin(
     Ok(status)
 }
 
+/// Startet den lokalen STT-Worker mit dem installierten Modell (T-541).
+/// Ohne Modell gibt es einen klaren Fehler statt eines stillen Ersatzes.
+async fn start_local_stt_session(
+    app: &AppHandle,
+    language: &str,
+) -> Result<crate::stt_live::LiveSession, String> {
+    let dir = crate::stt_commands::model_dir(app)?;
+    if !crate::stt_model::is_installed(&dir, &crate::stt_model::NEMOTRON_UNIFIED_Q8) {
+        return Err("Download the local model before starting a local transcription.".into());
+    }
+    let model_path = crate::stt_model::model_path(&dir, &crate::stt_model::NEMOTRON_UNIFIED_Q8);
+    let language = crate::stt_live::worker_language(Some(language));
+    crate::stt_live::LiveSession::start(app, &model_path, language.as_deref()).await
+}
+
 fn recording_options(
     azure: Option<AzureConfig>,
     user: settings::UserSettings,
@@ -340,6 +373,7 @@ fn recording_options(
     let mut options = SidecarOptions {
         sample_rate: 16_000,
         use_sapi: false,
+        use_local_stt: false,
         transcription: user.transcription,
         diarization: false,
         auto_language_detection: false,
@@ -357,6 +391,16 @@ fn recording_options(
         settings::RecognitionProvider::WindowsSapi => {
             options.use_sapi = true;
             options.transcription.audio_mode = settings::AudioMode::DualMono;
+        }
+        settings::RecognitionProvider::LocalStt => {
+            // T-541: Das lokale Modell laeuft im eigenen Worker-Prozess. Der
+            // Sidecar nimmt nur auf und reicht das PCM weiter.
+            options.use_local_stt = true;
+            options.transcription.audio_mode = settings::AudioMode::DualMono;
+            // Der Worker rechnet nur einen Strom: der Mikrofonstrom.
+            // Der Loopback wuerde einen zweiten Worker brauchen.
+            options.transcription.speaker = false;
+            options.transcription.mic = true;
         }
         settings::RecognitionProvider::Azure => {
             let azure = azure.ok_or("The Azure configuration is missing or invalid. Check the transcription model and connection settings.")?;
@@ -528,8 +572,38 @@ async fn stop_recording_inner(
     } else if state.snapshot_status().running {
         Err("No transcription service is running.".into())
     } else {
+        // Kein Sidecar: ein laufender Worker darf nicht zurueckbleiben.
+        if let Some(session) = app.state::<crate::stt_live::LiveSttState>().take() {
+            session.shutdown().await;
+        }
         return Ok(state.snapshot_status());
     };
+
+    // T-541: Erst nach dem Sidecar-Stopp wird die lokale Sitzung aus dem
+    // geteilten Zustand genommen: so kommt der letzte Ton noch an. Dann
+    // folgt das Abschluss-Transkript und das Ende des Workers.
+    if let Some(session) = app.state::<crate::stt_live::LiveSttState>().take() {
+        let dropped = session.dropped_frames();
+        if dropped > 0 {
+            push_and_emit_debug(
+                app,
+                state,
+                DebugLogEntrySource::Main,
+                DebugLogEntryLevel::Warn,
+                format!("local stt: {dropped} audio frames were dropped; the transcript has a gap."),
+            );
+        }
+        if let Err(error) = session.finalize().await {
+            push_and_emit_debug(
+                app,
+                state,
+                DebugLogEntrySource::Main,
+                DebugLogEntryLevel::Warn,
+                format!("local stt: {error}"),
+            );
+        }
+        session.shutdown().await;
+    }
 
     // Quit already presents its own failure; only remember errors it has not seen.
     let result = result.and_then(|()| match batch_recording {
@@ -700,6 +774,11 @@ pub async fn pause_recording(
             shutdown: None,
         })
     };
+    // T-541: Der lokale Worker verwirft beim Pausieren den gepufferten
+    // Ton, sonst wuerde er nach dem Fortsetzen weiterlaufen.
+    if let Some(session) = app.state::<crate::stt_live::LiveSttState>().session() {
+        session.reset().await;
+    }
     if let Some(handle) = handle {
         sidecar::send_command(&handle, r#"{"type":"pause"}"#)
             .await
@@ -1755,6 +1834,26 @@ fn forward_sidecar_line(app: &AppHandle, line: &str) -> bool {
         }
         "transcript:error" => {
             events::emit_error(app, &payload);
+        }
+        "audio" => {
+            // T-541: Das PCM des Sidecars geht an den lokalen Worker. Es
+            // verlaesst den Renderer nie und ist kein Tauri-IPC.
+            let stream = payload["stream"].as_str().unwrap_or("");
+            let encoded = payload["pcm16_base64"].as_str().unwrap_or("");
+            match crate::stt_live::decode_pcm(encoded) {
+                Ok(pcm) => {
+                    app.state::<crate::stt_live::LiveSttState>()
+                        .with(|session| session.audio(stream, pcm));
+                }
+                Err(error) => {
+                    let entry = app.state::<AppState>().push_debug(
+                        DebugLogEntrySource::Sidecar,
+                        DebugLogEntryLevel::Warn,
+                        format!("local stt: {error}"),
+                    );
+                    events::emit_debug(app, &entry);
+                }
+            }
         }
         "debug" => {
             let entry = app.state::<AppState>().push_debug(

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { DEFAULT_USER_SETTINGS, fileTranscriptionDefaults, isAzureSpeechModel, normalizeUserSettings, type AppConfigState, type AzureConfig, type FileTranscriptionSettings, type SpeechModel, type UserSettings } from '@shared/config-contract'
-import { BATCH_MODELS, meetingSpeechFeatures } from '@shared/speech-models'
+import { DEFAULT_USER_SETTINGS, fileTranscriptionDefaults, isAzureSpeechModel, normalizeUserSettings, type AppConfigState, type AzureConfig, type FileTranscriptionSettings, type UserSettings } from '@shared/config-contract'
+import { BATCH_MODELS, meetingSpeechFeatures, type LiveSpeechModel } from '@shared/speech-models'
 import type { BatchAudioSource } from '@shared/transcript-contract'
 import { buildTranscriptMarkdown } from '@shared/transcript-markdown'
 import { formatClockTime } from '@shared/time-format'
@@ -19,6 +19,7 @@ import type {
 } from '@shared/transcript-contract'
 import { type ConfigDraft, draftToConfig, isBatchSpeechEndpoint, isConfigComplete, toConfigDraft } from './config-utils'
 import type { ConnectivityResult } from './components/ConnectivityDialog'
+import type { SttModelProgress, SttModelState } from '@shared/tauri-contract'
 import { canUseWebSpeech, WebSpeechSession } from './web-speech'
 import { BATCH_CANCELLED_MESSAGE, batchTracks, earliestTrackStart, slotsFromRecording, type BatchAction, type BatchAudioSlots } from './batch-audio'
 
@@ -122,6 +123,9 @@ export function useAppState(aboutOpen: boolean) {
   const webSpeechRef = useRef<WebSpeechSession | null>(null)
   const segmentReceiverRef = useRef<(segment: TranscriptSegment) => void>(() => {})
   const [configState, setConfigState] = useState<AppConfigState | null>(null)
+  // T-541: Zustand des lokalen STT-Modells und sein Download-Fortschritt.
+  const [sttModel, setSttModel] = useState<SttModelState | null>(null)
+  const [sttModelProgress, setSttModelProgress] = useState<SttModelProgress | null>(null)
   const [configDraft, setConfigDraft] = useState<ConfigDraft>(() => toConfigDraft(null))
   const [speakerAliases, setSpeakerAliases] = useState<Record<string, string>>({})
   const [now, setNow] = useState(() => Date.now())
@@ -256,6 +260,8 @@ export function useAppState(aboutOpen: boolean) {
         showError('The Azure configuration could not be loaded. Please check it in the settings and save.')
       })
 
+    void refreshSttModel()
+
     void Promise.all([
       settingsLoad,
       transcriptApi.getDevices(),
@@ -360,6 +366,10 @@ export function useAppState(aboutOpen: boolean) {
       })
     })
 
+    const unsubSttProgress = transcriptApi.onSttModelProgress((progress) => {
+      setSttModelProgress(progress)
+    })
+
     const unsubDebugLog = transcriptApi.onDebugLog((entry) => {
       setDebugLog((prev) => [entry, ...prev].slice(0, 300))
     })
@@ -408,6 +418,7 @@ export function useAppState(aboutOpen: boolean) {
       unsubQuitExport()
       unsubMeetingDetected()
       unsubDebugLog()
+      unsubSttProgress()
       unsubCrashed?.()
     }
   }, [])
@@ -492,13 +503,14 @@ export function useAppState(aboutOpen: boolean) {
   const isConfigReady = useMemo(() => {
     if (savedMode === 'batch') return true
     if (savedModel === 'unsupported') return false
+    if (savedModel === 'local-stt') return sttModel?.installed === true
     if (!savedFeatures.azure) return true
     if (!configState?.exists || !configState.config) {
       return false
     }
 
     return isConfigComplete(configState.config)
-  }, [configState, savedFeatures.azure, savedModel, savedMode])
+  }, [configState, savedFeatures.azure, savedModel, savedMode, sttModel])
 
   const statusLabel = useMemo(() => {
     if (isStarting) return 'Starting'
@@ -600,6 +612,9 @@ export function useAppState(aboutOpen: boolean) {
       if (mode === 'unsupported' || (provider === 'unsupported' && mode === 'live')) throw new Error('Choose a supported meeting mode and transcription model.')
       if (mode === 'live' && !provider && !isConfigComplete(configState?.config ?? null)) {
         throw new Error('Configure the Azure connection in Settings before starting live transcription.')
+      }
+      if (mode === 'live' && provider === 'local-stt' && !sttModel?.installed) {
+        throw new Error('Download the local model before starting live transcription.')
       }
       const pendingSegments: TranscriptSegment[] = []
       let webStarted = false
@@ -874,7 +889,7 @@ export function useAppState(aboutOpen: boolean) {
     })
   }
 
-  const setLiveModel = (model: SpeechModel) => {
+  const setLiveModel = (model: LiveSpeechModel) => {
     const current = configState?.config ?? null
     const azure = isAzureSpeechModel(model) && model !== (current?.model ?? 'standard')
       ? { ...(current ?? { endpoint: '', region: '', speechKey: '', interimResults: true }), model }
@@ -889,6 +904,49 @@ export function useAppState(aboutOpen: boolean) {
 
   const setLiveAzureInterim = (interimResults: boolean) => setIdleSettings((previous) => previous,
     { ...(configState?.config ?? { endpoint: '', region: '', speechKey: '' }), interimResults })
+
+  // T-541: Modellstatus laden, herunterladen, Download abbrechen, Modell loeschen.
+  const refreshSttModel = async () => {
+    try {
+      setSttModel(await window.transcriptApi.getSttModelState())
+    } catch {
+      setSttModel(null)
+    }
+  }
+
+  const onDownloadSttModel = async () => {
+    try {
+      setSttModelProgress(null)
+      setSttModel(await window.transcriptApi.downloadSttModel())
+      showInfo('The local model is ready.')
+    } catch (error) {
+      const message = errorDetail(error, 'The local model could not be downloaded.')
+      showError(message)
+    } finally {
+      setSttModelProgress(null)
+      await refreshSttModel()
+    }
+  }
+
+  const onCancelSttModelDownload = async () => {
+    try {
+      await window.transcriptApi.cancelSttModelDownload()
+    } catch (error) {
+      showError(errorDetail(error, 'The download could not be cancelled.'))
+    } finally {
+      setSttModelProgress(null)
+      await refreshSttModel()
+    }
+  }
+
+  const onRemoveSttModel = async () => {
+    try {
+      setSttModel(await window.transcriptApi.removeSttModel())
+      showInfo('The local model was removed.')
+    } catch (error) {
+      showError(errorDetail(error, 'The local model could not be removed.'))
+    }
+  }
 
   const setFileDefaults = (update: Partial<FileTranscriptionSettings>) => setIdleSettings((previous) => ({
     ...previous, fileTranscription: { ...fileTranscriptionDefaults(previous), ...update }
@@ -1001,6 +1059,8 @@ export function useAppState(aboutOpen: boolean) {
       ? (draftModel === 'windows-sapi' ? 'native' : 'azure')
       : draftFeatures.test
     const model = fileModel ?? draftModel
+    // Das lokale Modell hat keinen Verbindungstest: es laeuft ohne Cloud.
+    if (kind === 'none') return
     returnToSettingsRef.current = !fileModel
     setSettingsDialogOpen(false)
     setConnectivityDialogOpen(true)
@@ -1407,6 +1467,11 @@ export function useAppState(aboutOpen: boolean) {
     setFileDefaults,
     setLiveModel,
     setLiveAzureInterim,
+    sttModel,
+    sttModelProgress,
+    onDownloadSttModel,
+    onCancelSttModelDownload,
+    onRemoveSttModel,
     onPickBatchAudio,
     onClearBatchAudio,
     onChangeBatchStart,

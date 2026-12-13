@@ -9,6 +9,7 @@
  *   dist/portable/
  *     MeetingNotes.exe             (Tauri host)
  *     MeetingNotes.Sidecar.exe     (single-file C# sidecar)
+ *     MeetingNotesStt.exe          (local STT worker, T-541)
  *     MeetingNotes.config.example.json  (config template, optional)
  *     SHA256SUMS
  *
@@ -26,12 +27,14 @@ import { pipeline } from 'node:stream/promises'
 const PROJECT_ROOT = process.cwd()
 const TAURI_EXE_SRC = join(PROJECT_ROOT, 'src-tauri', 'target', 'release', 'MeetingNotes.exe')
 const SIDECAR_SRC = join(PROJECT_ROOT, 'src-tauri', 'target', 'sidecar-publish')
+const WORKER_SRC = join(PROJECT_ROOT, 'stt-worker', 'target', 'release', 'MeetingNotesStt.exe')
 const CONFIG_TEMPLATE = 'MeetingNotes.config.example.json'
 const CONFIG_TEMPLATE_SRC = join(PROJECT_ROOT, CONFIG_TEMPLATE)
 const PORTABLE_OUT = join(PROJECT_ROOT, 'dist', 'portable')
 
 const TAURI_EXE_NAME = 'MeetingNotes.exe'
 const SIDECAR_EXE_NAME = 'MeetingNotes.Sidecar.exe'
+const WORKER_EXE_NAME = 'MeetingNotesStt.exe'
 const SHA256SUMS_NAME = 'SHA256SUMS'
 
 function formatBytes(bytes) {
@@ -73,6 +76,11 @@ function ensurePrereqs() {
   const entries = readdirSync(SIDECAR_SRC)
   if (entries.length !== 1 || entries[0] !== SIDECAR_EXE_NAME) {
     fail(`Sidecar-Publish muss genau ${SIDECAR_EXE_NAME} enthalten; gefunden: ${entries.join(', ')}`)
+  }
+  // T-541: Der lokale STT-Worker gehoert ins Paket, sonst gibt es das
+  // lokale Modell zur Laufzeit nicht.
+  if (!existsSync(WORKER_SRC)) {
+    fail(`STT-Worker-EXE nicht gefunden: ${WORKER_SRC}\n   -> erst 'cargo build --release --manifest-path stt-worker/Cargo.toml' laufen lassen.`)
   }
 }
 
@@ -119,6 +127,7 @@ async function main() {
 
   info(`Kopiere ${SIDECAR_EXE_NAME} …`)
   copyFileSync(join(SIDECAR_SRC, SIDECAR_EXE_NAME), join(PORTABLE_OUT, SIDECAR_EXE_NAME))
+  copyFileSync(WORKER_SRC, join(PORTABLE_OUT, WORKER_EXE_NAME))
 
   // 3. Config-Template (optional)
   let configTemplateCopied = false
@@ -141,6 +150,7 @@ async function main() {
   const sumsBytes = statSync(join(PORTABLE_OUT, SHA256SUMS_NAME)).size
   const tauriExeBytes = statSync(join(PORTABLE_OUT, TAURI_EXE_NAME)).size
   const sidecarBytes = statSync(join(PORTABLE_OUT, SIDECAR_EXE_NAME)).size
+  const workerBytes = statSync(join(PORTABLE_OUT, WORKER_EXE_NAME)).size
   const sumsCount = sums.split('\n').filter(Boolean).length
 
   console.log('')
@@ -148,6 +158,7 @@ async function main() {
   console.log(`Ausgabe:       ${PORTABLE_OUT}`)
   console.log(`Tauri-EXE:     ${formatBytes(tauriExeBytes)}  (${TAURI_EXE_NAME})`)
   console.log(`Sidecar:       ${formatBytes(sidecarBytes)}  (${SIDECAR_EXE_NAME})`)
+  console.log(`STT-Worker:    ${formatBytes(workerBytes)}  (${WORKER_EXE_NAME})`)
   console.log(`Config:        ${configTemplateCopied ? CONFIG_TEMPLATE : '— (übersprungen)'}`)
   console.log(`SHA256SUMS:    ${formatBytes(sumsBytes)}  (${sumsCount} Summen)`)
   console.log(`----------------------------------------`)

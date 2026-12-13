@@ -11,6 +11,7 @@ import { ProxyPanel } from './components/ProxyPanel'
 import { SettingsDialog } from './components/SettingsDialog'
 import { AudioPanel } from './components/AudioPanel'
 import { LiveModelPanel } from './components/LiveModelPanel'
+import { LocalModelPanel } from './components/LocalModelPanel'
 import { SettingsPanel } from './components/SettingsPanel'
 import { SpeakerMappingPanel } from './components/SpeakerMappingPanel'
 import { speakerLabelsVisible } from './speaker-utils'
@@ -46,6 +47,11 @@ export function App() {
     setFileDefaults,
     setLiveModel,
     setLiveAzureInterim,
+    sttModel,
+    sttModelProgress,
+    onDownloadSttModel,
+    onCancelSttModelDownload,
+    onRemoveSttModel,
     onPickBatchAudio,
     onClearBatchAudio,
     onChangeBatchStart,
@@ -132,7 +138,7 @@ export function App() {
   const startDisabled = isLoadingInitialData || !isConfigReady || controlsDisabled || settingsSaveFailed
   // Der Verbindungstest ist auch im Dateimodus sichtbar: dort prueft er den
   // Fast-Transcription-Endpunkt (T-533).
-  const showConnectionTest = draftModel !== 'unsupported'
+  const showConnectionTest = draftModel !== 'unsupported' && draftModel !== 'local-stt'
   const connectionTestKind = draftFeatures.mode === 'batch'
     ? (draftModel === 'windows-sapi' ? 'native' : 'azure')
     : draftFeatures.test
@@ -215,6 +221,9 @@ export function App() {
               <div className="home-live" inert={batch}>
                 <LiveModelPanel features={savedFeatures} settings={settings} disabled={controlsDisabled} azureInterim={configState?.config?.interimResults ?? true}
                   setSettings={setIdleSettings} onModelChange={setLiveModel} onAzureInterimChange={setLiveAzureInterim} />
+                {savedFeatures.model === 'local-stt' && <LocalModelPanel state={sttModel} progress={sttModelProgress}
+                  disabled={controlsDisabled} onDownload={() => void onDownloadSttModel()}
+                  onCancel={() => void onCancelSttModelDownload()} onRemove={() => void onRemoveSttModel()} />}
                 {!isConfigReady && savedFeatures.azure && <>
                   {savedFeatures.endpoint && !configState?.config?.endpoint.trim() && <p className="meta">The Azure Speech endpoint is missing.</p>}
                   <button type="button" disabled={controlsDisabled} onClick={onOpenSettingsDialog}>Configure Azure</button>

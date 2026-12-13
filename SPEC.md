@@ -22,11 +22,11 @@ Diese Spezifikation ist die **Windows-Variante** von `../meeting-notes/SPEC-v0.1
 
 ---
 
-## Stand der Specs (Abgleich 12.12.2026)
+## Stand der Specs (Abgleich 13.12.2026)
 
 Die Checkboxen wurden gegen den **Code** geprueft, nicht gegen den Spec-Status:
 jeder abgehakte Punkt traegt den Beleg im Klartext (`Beleg: …`), jeder offene
-Punkt nennt den konkreten Grund (`- **offen**: …`). Ergebnis: **60 Specs** als
+Punkt nennt den konkreten Grund (`- **offen**: …`). Ergebnis: **61 Specs** als
 `umgesetzt` bzw. `teils umgesetzt` markiert, **41 offene Punkte in 16 Specs**.
 Vorher waren ueber 70 Checkboxen offen, obwohl die Funktion ueberwiegend fertig
 und verifiziert war - die Specs sind jetzt mit dem Stand der Implementierung
@@ -64,7 +64,7 @@ _Dieser Abschnitt wird von `npm run docs:specs` aus den Spec-Dateien erzeugt._
 | T-540 | Clean-Machine-Nachweis: Download mit Resume und Pruefsumme, Offline-Betrieb ohne Netz, Entfern… |
 | T-541 | Chunk-Geometrie fuer den Live-Betrieb festgelegt: `left_ms`, `chunk_ms`, `right_ms`. |
 | T-541 | Verhalten bei Rueckstau festgelegt: Geometrie vergroessern, zweite Quelle zurueckstellen oder… |
-| T-541 | Grenze der Audio-Warteschlange und die Timeouts festgelegt. |
+| T-541 | Grenze der Audio-Warteschlange und die Timeouts festgelegt. - **offen** (teilweise erledigt)… |
 | T-541 | Tauri-Seite angebunden: Worker spawnen, Modell laden, Audio weiterleiten, Ereignisse an den Re… |
 
 ### Offen als bewusste Entscheidung (13 Punkte)

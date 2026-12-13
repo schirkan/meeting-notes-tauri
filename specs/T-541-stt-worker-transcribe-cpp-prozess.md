@@ -1,7 +1,7 @@
 # T-541: STT-Worker - transcribe.cpp in eigenem Prozess
 
 ## Kontext
-Status: geplant (4 Punkte offen)
+Status: teils umgesetzt (4 Punkte offen; Live-Kette im Code, App-Lauf steht aus)
 Prioritaet: high
 Datum: 12.12.2026
 Abhaengigkeiten: [T-539: Parakeet-Familie als lokales STT-Modell](./T-539-parakeet-v3-lokales-stt-modell.md), [T-540: Machbarkeit und Abnahme](./T-540-parakeet-v3-machbarkeit-und-abnahme.md), [T-201: JSON-Lines-Protokoll](./T-201-json-lines-protokoll-tauri-zu-sidecar.md), [T-301: Sidecar-Spawn](./T-301-sidecar-spawn-via-shell-plugin.md), [T-504: Portable](./T-504-portable-build.md)
@@ -63,6 +63,15 @@ Ein JSON-Objekt pro Zeile, UTF-8, Newline-getrennt; `stdout` traegt ausschliessl
 
 Fehlercodes: `HANDSHAKE_REQUIRED`, `UNKNOWN_COMMAND`, `MODEL_REQUIRED`, `MODEL_LOAD_FAILED`, `BUSY`, `UNKNOWN_STREAM`, `STREAM_CLOSED`, `STREAM_FAILED`, `UNSUPPORTED_RATE`, `INVALID_AUDIO`, `AUDIO_BACKLOG`, `CANCELLED`, `FILE_FAILED`.
 
+## Live-Betrieb
+
+- `local-stt` ist ein Live-Provider ohne Cloud-Rueckfall: kein Azure-Key, kein Sapi-Recognizer, keine Internetverbindung noetig.
+- Reihenfolge beim Start: Modell pruefen (fehlt es, startet die Aufnahme nicht), Worker starten und Modell laden, dann den Sidecar mit `--recognition-provider local-stt` starten. Der Sidecar nimmt nur Mic auf; das Speaker-Loopback bleibt aus, weil der Worker nur einen Stream pro Prozess fuehrt.
+- Die Audioframes des Sidecars gehen im Tauri-Main direkt an den Worker; rohes PCM verlaesst den Tauri-Prozess nicht nach aussen und erreicht den Renderer nie.
+- Pause verwirft den gepufferten Ton im Worker (`stream-reset`), damit er nach dem Fortsetzen nicht weiterlaeuft.
+- Beim Stop wird der Sidecar zuerst beendet, danach `stream-finalize` gesendet, damit der letzte Puffer noch im Ergebnis steht; der Worker meldet `final` mit Segmenten und Zeiten, die als Abschluss-Segment an den Renderer gehen.
+- Fehler und Abbrueche beenden den Worker geordnet (`cancel`, `shutdown`); ein Absturz des Workers beendet die Aufnahme mit einer Fehlermeldung, ein Neustart erfolgt nicht automatisch.
+
 ## Einstiegspunkte im Code
 
 - `stt-worker/src/main.rs` (Einstieg, Kommandoschleife), `protocol.rs` (Nachrichten), `engine.rs` (Modell, Session, Stream), `audio.rs` (PCM16 nach f32).
@@ -73,8 +82,8 @@ Fehlercodes: `HANDSHAKE_REQUIRED`, `UNKNOWN_COMMAND`, `MODEL_REQUIRED`, `MODEL_L
 - [x] Spike belegt: der Worker laedt das Modell, transkribiert eine WAV offline und streamt dieselbe Datei mit stabilem Prefix. Beleg: `stt-worker/src/main.rs`, Lauf am 12.12.2026 auf Intel N97 (4 Kerne); Offline 2,05x bis 4,02x Echtzeit, Streaming 1,20x bis 1,40x bei Geometrie 2800/2080/2080 ms, erster Text nach 4.160 ms; siehe [Messbericht](../context/parakeet-streaming-report.md).
 - [ ] Chunk-Geometrie fuer den Live-Betrieb festgelegt: `left_ms`, `chunk_ms`, `right_ms`. - **offen**: der Default steht (`stt-worker/src/engine.rs`, 2800/4160/2080 ms, 1,70x bis 1,99x Echtzeit auf den Referenz-WAVs, erster Text nach rund 6,3 s), die Bestaetigung mit echter Meeting-Last und WASAPI-Capture steht aus. Die Geometrien des Trainingsmenus (L=70 Frames) erreichen auf dem N97 nur 0,40x bis 0,64x und tragen nicht; 2800/2080/2080 ms bleibt die Alternative mit weniger Latenz, hat aber auf `german.wav` keine Reserve.
 - [ ] Verhalten bei Rueckstau festgelegt: Geometrie vergroessern, zweite Quelle zurueckstellen oder nach dem Stop transkribieren. - **offen**: zwei parallele Worker erreichen auf dem Zielrechner nur 0,55x bis 0,74x Echtzeit.
-- [ ] Grenze der Audio-Warteschlange und die Timeouts festgelegt. - **offen**: die Warteschlange steht (32 Chunks im Stream-Thread, 64 im Kommando-Loop, `AUDIO_BACKLOG` bei Ueberlauf); die Timeouts der App fehlen und brauchen einen Lauf mit echtem Meeting.
-- [ ] Tauri-Seite angebunden: Worker spawnen, Modell laden, Audio weiterleiten, Ereignisse an den Renderer. - **offen**: `src-tauri/src/stt_worker.rs` (Spawn, Handshake mit Versionspruefung, `load`, `stream-begin`, `audio`, `stream-reset`, `stream-finalize`, `transcribe-file`, `cancel`, `shutdown`, Timeouts) und `src-tauri/src/stt_model.rs` (Manifest mit gepinnter Revision, Download ueber den konfigurierten Proxy, `Range`-Resume, Groesse und SHA256 vor der Aktivierung, `.part`-Datei, Abbruch, Entfernen) stehen mit Unit-Tests. Die Modellverwaltung ist als Commands verdrahtet (`get_stt_model_state`, `download_stt_model`, `cancel_stt_model_download`, `remove_stt_model` in `src-tauri/src/stt_commands.rs`), der Fortschritt laeuft als Bridge-Event `stt:model-progress`; Modellordner ist der App-Datenordner mit `models/`. Fuer Dateien gibt es `transcribe_local_file`: der Worker wird fuer den Auftrag gestartet, laedt das Modell, transkribiert die WAV und liefert Text, Segmente mit Zeiten und Tokenzahl. Der Sidecar liefert das PCM bereits (`--recognition-provider local-stt`, `sidecar/LocalAudioForwarder.cs`); es fehlen die Weitergabe im Tauri-Main (`commands.rs`), die Bedienung im Renderer und der Worker im Portable-Build, und nichts davon ist im App-Lauf geprueft.
+- [ ] Grenze der Audio-Warteschlange und die Timeouts festgelegt. - **offen** (teilweise erledigt): die Warteschlange steht (32 Chunks im Stream-Thread, 64 im Kommando-Loop, `AUDIO_BACKLOG` bei Ueberlauf) und die Timeouts der App sind gesetzt (15 s Handshake, 120 s Load, 30 s Stream-Begin, 120 s Finalize). Zusaetzlich begrenzt die Live-Bridge ihre eigene Warteschlange auf 200 Frames (rund 20 s) und zaehlt verworfene Frames; die App meldet die Luecke als Warnung. Offen bleibt die Bestätigung der Grenzwerte mit echtem Meeting-Ton.
+- [ ] Tauri-Seite angebunden: Worker spawnen, Modell laden, Audio weiterleiten, Ereignisse an den Renderer. - **offen** (Code steht, App-Lauf fehlt): `src-tauri/src/stt_worker.rs` (Spawn, Handshake mit Versionspruefung, `load`, `stream-begin`, `audio`, `stream-reset`, `stream-finalize`, `transcribe-file`, `cancel`, `shutdown`, Timeouts) und `src-tauri/src/stt_model.rs` (Manifest mit gepinnter Revision, Download ueber den konfigurierten Proxy, `Range`-Resume, Groesse und SHA256 vor der Aktivierung, `.part`-Datei, Abbruch, Entfernen) stehen mit Unit-Tests. Die Modellverwaltung ist als Commands verdrahtet (`get_stt_model_state`, `download_stt_model`, `cancel_stt_model_download`, `remove_stt_model` in `src-tauri/src/stt_commands.rs`), der Fortschritt laeuft als Bridge-Event `stt:model-progress`; Modellordner ist der App-Datenordner mit `models/`. Fuer Dateien gibt es `transcribe_local_file`: der Worker wird fuer den Auftrag gestartet, laedt das Modell, transkribiert die WAV und liefert Text, Segmente mit Zeiten und Tokenzahl. Der Sidecar liefert das PCM (`--recognition-provider local-stt`, `sidecar/LocalAudioForwarder.cs`); die Weitergabe im Tauri-Main (`src-tauri/src/stt_live.rs`, `src-tauri/src/commands.rs`) und die Bedienung im Renderer (`src/renderer/src/components/LocalModelPanel.tsx`, `use-app-state.ts`) sind fertig, der Worker liegt im Portable-Build (`scripts/dist-portable.mjs`). Offen ist der App-Lauf mit echtem Geraet.
 
 ## Verifikation
 

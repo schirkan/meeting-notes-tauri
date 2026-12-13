@@ -1,6 +1,8 @@
 import type { AzureSpeechModel, SpeechModel, TranscriptionMode, TranscriptionSettings } from './config-contract.js'
 
 export type BatchModel = Exclude<SpeechModel, 'web-speech'>
+/** Modelle der Live-Transkription; das lokale Modell laeuft im Worker (T-541). */
+export type LiveSpeechModel = SpeechModel | 'local-stt'
 
 type SpeechFeatures = {
   label: string
@@ -15,7 +17,7 @@ type SpeechFeatures = {
   interim: boolean
   autoStart: boolean
   pause: boolean
-  test: 'azure' | 'native' | 'web'
+  test: 'azure' | 'native' | 'web' | 'none'
 }
 
 export const LIVE_MODELS = {
@@ -23,7 +25,8 @@ export const LIVE_MODELS = {
   'mai-transcribe-2-streaming': { label: 'Azure MAI Transcribe (Preview)', azure: true, endpoint: false, stereo: false, speakerLoopback: true, selectDevices: true, language: 'automatic', optionalLanguageDetection: false, diarization: false, interim: true, autoStart: true, pause: true, test: 'azure' },
   'windows-sapi': { label: 'Windows SAPI (Experimental)', azure: false, endpoint: false, stereo: false, speakerLoopback: true, selectDevices: true, language: 'selectable', optionalLanguageDetection: false, diarization: false, interim: false, autoStart: true, pause: true, test: 'native' },
   'web-speech': { label: 'Web Speech API (Experimental)', azure: false, endpoint: false, stereo: false, speakerLoopback: false, selectDevices: false, language: 'selectable', optionalLanguageDetection: false, diarization: false, interim: true, autoStart: false, pause: false, test: 'web' },
-} as const satisfies Record<SpeechModel, SpeechFeatures>
+  'local-stt': { label: 'Local model (Experimental)', azure: false, endpoint: false, stereo: false, speakerLoopback: false, selectDevices: true, language: 'selectable', optionalLanguageDetection: false, diarization: false, interim: true, autoStart: true, pause: true, test: 'none' },
+} as const satisfies Record<LiveSpeechModel, SpeechFeatures>
 
 export const BATCH_MODELS = {
   standard: LIVE_MODELS.standard.label,
@@ -31,7 +34,7 @@ export const BATCH_MODELS = {
   'windows-sapi': LIVE_MODELS['windows-sapi'].label,
 } satisfies Record<BatchModel, string>
 
-export function meetingSpeechFeatures(settings: TranscriptionSettings, azureModel: AzureSpeechModel = 'standard'): SpeechFeatures & { model: SpeechModel | 'unsupported'; mode: TranscriptionMode } {
+export function meetingSpeechFeatures(settings: TranscriptionSettings, azureModel: AzureSpeechModel = 'standard'): SpeechFeatures & { model: LiveSpeechModel | 'unsupported'; mode: TranscriptionMode } {
   const model = settings.mode === 'unsupported' ? 'unsupported' : settings.provider ?? azureModel
   if (settings.mode === 'batch') return {
     ...LIVE_MODELS.standard, model, mode: 'batch', label: 'Local recording',

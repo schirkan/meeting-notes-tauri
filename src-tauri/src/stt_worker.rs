@@ -258,6 +258,77 @@ pub fn resolve_worker_path<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, St
     ))
 }
 
+/// A second handle to a running worker process. It only writes commands;
+/// the event stream stays with the owner of the [`SttWorker`].
+#[derive(Clone)]
+pub struct WorkerWriter {
+    child: Arc<Mutex<Option<CommandChild>>>,
+    exited: Arc<AtomicBool>,
+}
+
+impl WorkerWriter {
+    /// Writes one JSON-Lines command to the worker.
+    pub async fn send(&self, command: serde_json::Value) -> Result<(), SttError> {
+        if self.exited.load(Ordering::SeqCst) {
+            return Err(SttError::Exited);
+        }
+        let mut line = serde_json::to_vec(&command)?;
+        line.push(b'\n');
+        let mut guard = self.child.lock().await;
+        let child = guard.as_mut().ok_or(SttError::Exited)?;
+        child
+            .write(&line)
+            .map_err(|error| SttError::Spawn(error.to_string()))?;
+        Ok(())
+    }
+
+    /// Sends one chunk of PCM16 little endian, 16 kHz mono.
+    pub async fn audio(&self, stream_id: &str, pcm16: &[u8]) -> Result<(), SttError> {
+        self.send(serde_json::json!({
+            "type": "audio",
+            "stream_id": stream_id,
+            "sample_rate": SAMPLE_RATE,
+            "pcm16_base64": BASE64.encode(pcm16),
+        }))
+        .await
+    }
+
+    /// Drops the buffered audio of the stream (pause and resume).
+    pub async fn stream_reset(&self, stream_id: &str) -> Result<(), SttError> {
+        self.send(serde_json::json!({ "type": "stream-reset", "stream_id": stream_id }))
+            .await
+    }
+
+    /// Cancels a stream or a file job.
+    pub async fn cancel(
+        &self,
+        stream_id: Option<&str>,
+        job_id: Option<&str>,
+    ) -> Result<(), SttError> {
+        let mut command = serde_json::json!({ "type": "cancel" });
+        if let Some(stream_id) = stream_id {
+            command["stream_id"] = stream_id.into();
+        }
+        if let Some(job_id) = job_id {
+            command["job_id"] = job_id.into();
+        }
+        self.send(command).await
+    }
+
+    /// Asks the worker to end and stops the process.
+    pub async fn shutdown(&self) -> Result<(), SttError> {
+        let _ = self.send(serde_json::json!({ "type": "shutdown" })).await;
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        let mut guard = self.child.lock().await;
+        if let Some(child) = guard.take() {
+            child
+                .kill()
+                .map_err(|error| SttError::Spawn(error.to_string()))?;
+        }
+        Ok(())
+    }
+}
+
 /// A running worker process with its event stream.
 pub struct SttWorker {
     child: Arc<Mutex<Option<CommandChild>>>,
@@ -446,6 +517,16 @@ impl SttWorker {
                 Ok(None) => return Err(SttError::Exited),
                 Err(_) => return Err(SttError::Timeout(what.to_string())),
             }
+        }
+    }
+
+    /// A second handle to the same worker process. It can send commands
+    /// while another task reads the event stream; that is what the live
+    /// session needs: the audio pump writes, the event task reads.
+    pub fn writer(&self) -> WorkerWriter {
+        WorkerWriter {
+            child: Arc::clone(&self.child),
+            exited: Arc::clone(&self.exited),
         }
     }
 
