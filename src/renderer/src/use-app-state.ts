@@ -366,9 +366,14 @@ export function useAppState(aboutOpen: boolean) {
       })
     })
 
-    const unsubSttProgress = transcriptApi.onSttModelProgress((progress) => {
-      setSttModelProgress(progress)
-    })
+    // T-541: Aeltere Preloads kennen den Fortschritt noch nicht. Ohne
+    // diese Pruefung wuerde die App beim Start an einem TypeError scheitern.
+    const unsubSttProgress =
+      typeof transcriptApi.onSttModelProgress === 'function'
+        ? transcriptApi.onSttModelProgress((progress) => {
+            setSttModelProgress(progress)
+          })
+        : () => {}
 
     const unsubDebugLog = transcriptApi.onDebugLog((entry) => {
       setDebugLog((prev) => [entry, ...prev].slice(0, 300))

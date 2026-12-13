@@ -77,6 +77,40 @@ async function openApp(options) {
     window.batchInspections = input.batchInspections ?? {}
     window.batchResult = input.batchResult ?? []
     window.transcriptApi = {
+      // T-541: Das lokale Modell laeuft im Worker; der Renderer fragt nur
+      // seinen Zustand ab und lauscht auf den Download-Fortschritt.
+      getSttModelState: async () => ({
+        id: 'nemotron-labs-unified-asr-0.6b-Q8_0',
+        fileName: 'nemotron-labs-unified-asr-0.6b-Q8_0.gguf',
+        revision: 'b4e9896606dea32ab54d35ad8751e54864fb1af2',
+        sizeBytes: 740361088,
+        installed: false,
+        path: null,
+        partialBytes: 0,
+        downloading: false
+      }),
+      downloadSttModel: async () => ({
+        id: 'nemotron-labs-unified-asr-0.6b-Q8_0',
+        fileName: 'nemotron-labs-unified-asr-0.6b-Q8_0.gguf',
+        revision: 'b4e9896606dea32ab54d35ad8751e54864fb1af2',
+        sizeBytes: 740361088,
+        installed: true,
+        path: 'C:\\\\models\\\\nemotron-labs-unified-asr-0.6b-Q8_0.gguf',
+        partialBytes: 740361088,
+        downloading: false
+      }),
+      cancelSttModelDownload: async () => {},
+      removeSttModel: async () => ({
+        id: 'nemotron-labs-unified-asr-0.6b-Q8_0',
+        fileName: 'nemotron-labs-unified-asr-0.6b-Q8_0.gguf',
+        revision: 'b4e9896606dea32ab54d35ad8751e54864fb1af2',
+        sizeBytes: 740361088,
+        installed: false,
+        path: null,
+        partialBytes: 0,
+        downloading: false
+      }),
+      onSttModelProgress: () => () => {},
       toggleDevtools: async () => {
         if (input.devtoolsError) throw new Error(input.devtoolsError)
         window.devtoolsToggleCalls = (window.devtoolsToggleCalls ?? 0) + 1
