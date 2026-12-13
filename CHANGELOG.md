@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.4.0 - 2026-12-13
+
+### Added
+- **Local model (Experimental):** speech-to-text on your own computer, without Azure credentials and without sending audio anywhere. Select **Local model (Experimental)** under **Record a meeting > Transcription model**. The app shows whether the model is installed, downloads it on demand (about 706 MB) with a visible progress, and can remove it again. The download uses the configured proxy, can be cancelled, continues after an interruption and is checked against its checksum before it is used. The model is not part of the ZIP.
+- Live transcription with the local model: the decoder runs in a separate process (`MeetingNotesStt.exe`) that ships with the app, so a busy decoder cannot freeze the window. The transcript shows interim text while the model works and the finalized text with timestamps at the end.
+- The local model transcribes a WAV file locally as well - the file stays on the computer.
+- The portable ZIP now contains `MeetingNotesStt.exe` next to `MeetingNotes.exe` and `MeetingNotes.Sidecar.exe`. Extract all files into one folder.
+
+### Changed
+- In the transcript, the source label reads **Speaker** instead of **Speaker Loopback**.
+
+### Fixed
+- The sidecar no longer ends the recording at once when only the microphone is recorded and no speaker playback is selected. It crashed with a null reference before.
+- The audio of the local mode is bundled into blocks of 100 milliseconds. The smaller packages of the recording made the model fall behind, and the transcription stopped after a few seconds.
+- If the local worker loses the audio stream, the app reports the error instead of showing an empty transcript.
+
+### Notes
+- The local model is experimental. It needs a reasonably fast CPU: the decoder has to keep up with the audio in real time. On a slow processor the app reports that the stream was lost; the recording itself continues.
+- The model is published under the OpenMDW-1.1 license of the Nemotron model family. Check the terms before using it commercially.
 ## v0.3.3 - 2026-12-04
 
 ### Added

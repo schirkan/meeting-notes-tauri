@@ -73,6 +73,43 @@ jobs:
       - name: Tests
         run: cargo test --locked --manifest-path src-tauri/Cargo.toml
 
+  # T-541: Der STT-Worker liegt im Release-ZIP. Er braucht deshalb eine eigene
+  # Lane: Format, Clippy, Tests und der Release-Build.
+  stt-worker:
+    name: Rust - STT-Worker
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.96.0-x86_64-pc-windows-msvc
+          components: rustfmt, clippy
+
+      - name: Cache cargo
+        uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            stt-worker/target
+          key: ${{ runner.os }}-cargo-stt-${{ hashFiles('stt-worker/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-stt-
+
+      - name: Format check (rustfmt)
+        run: cargo fmt --manifest-path stt-worker/Cargo.toml -- --check
+
+      - name: Lint (Clippy)
+        run: cargo clippy --locked --manifest-path stt-worker/Cargo.toml --all-targets -- -D warnings
+
+      - name: Tests
+        run: cargo test --locked --manifest-path stt-worker/Cargo.toml
+
+      - name: Build (release)
+        run: cargo build --locked --release --manifest-path stt-worker/Cargo.toml
+
   csharp:
     name: C# - Format und Build
     runs-on: windows-latest

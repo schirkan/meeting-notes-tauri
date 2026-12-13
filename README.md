@@ -10,11 +10,12 @@ also available on `main`.
 [🐛 Report an issue](https://github.com/schirkan/meeting-notes-tauri/issues) ·
 [📄 License](./LICENSE)
 
-This README describes **v0.3.3**: the redesigned home page, local WAV recording without crackling in the speaker file, file transcription that can be cancelled while it runs, experimental Windows SAPI and Web Speech models, the **Cost per model** dialog with the Azure list prices, automatic meeting titles from the meeting window, a transcript toolbar with the meeting title, timer, Copy, Export, Clear and Speakers, a native save dialog for the manual Markdown export, a configurable 12/24-hour clock with 24 hours as the default, an export file name with timestamp and meeting title, readable WAV file names with timestamp, audio source and meeting title, a loading animation for the file workflow, a proxy-aware file transcription with a step-by-step connection test, and a Web Speech recording that survives a recoverable failure. Use the app and sidecar from the same ZIP; older sidecars are not supported. For v0.3.2, see the [v0.3.2 README](https://github.com/schirkan/meeting-notes-tauri/blob/v0.3.2/README.md).
+This README describes **v0.4.0**: the experimental **local model** that transcribes on your own computer without Azure and without a network connection, with an on-demand download, a separate decoder process and local file transcription, plus the redesigned home page, local WAV recording without crackling in the speaker file, file transcription that can be cancelled while it runs, experimental Windows SAPI and Web Speech models, the **Cost per model** dialog with the Azure list prices, automatic meeting titles from the meeting window, a transcript toolbar with the meeting title, timer, Copy, Export, Clear and Speakers, a native save dialog for the manual Markdown export, a configurable 12/24-hour clock with 24 hours as the default, an export file name with timestamp and meeting title, readable WAV file names with timestamp, audio source and meeting title, a loading animation for the file workflow, a proxy-aware file transcription with a step-by-step connection test, and a Web Speech recording that survives a recoverable failure. Use the app, sidecar and local worker from the same ZIP; older sidecars are not supported. For v0.3.3, see the [v0.3.3 README](https://github.com/schirkan/meeting-notes-tauri/blob/v0.3.3/README.md).
 
 ## ✨ Features
 
 - **Live transcripts:** See finalized results as recognition completes, with optional interim text.
+- **Local model (Experimental):** Transcribe on your own computer - no Azure credentials, no cloud, no audio leaving the machine. The model is downloaded on demand (about 706 MB) with a visible progress and a checksum check, the decoder runs in a separate process, and WAV files can be transcribed locally as well.
 - **Independent audio sources:** Choose a microphone, speaker playback (loopback), or both.
 - **Speaker mapping:** With models that support speaker recognition, enable it for all active sources and replace speaker labels with names. Without speaker recognition and with only one active audio source, the transcript hides the speaker label and the **Speakers** button is disabled - every row would show the same source name.
 - **Pause and resume:** Supported live models can pause and continue within the same session.
@@ -154,6 +155,8 @@ Under **Record a meeting → Transcribe live → Audio stream mode**, **Mono (se
 
 For MAI, **Test connection** checks the regional Speech/WSS connection, not the Standard HTTPS endpoint or transcription quality. The model change is saved immediately on the home page and takes effect on the next recording. To switch back, select **Azure Speech (standard)**. The Standard endpoint, primary language, and stereo preference are retained; check that the region and key match the Standard resource before starting.
 
+**Local model (Experimental):** Select **Local model (Experimental)** under **Record a meeting > Transcription model**. The panel in the settings shows whether the model is installed, downloads it on demand, and removes it again. The download uses the configured proxy, can be cancelled, continues after an interruption and is checked against its checksum before it is used; the model is not part of the ZIP. Once the model is installed, **Start** records the microphone and transcribes it on the computer. The decoder runs in a separate process (`MeetingNotesStt.exe`) that ships with the app, so a busy decoder cannot freeze the window. The transcript shows interim text while the model works and the finalized text with timestamps at the end. The model needs a reasonably fast CPU: the decoder has to keep up with the audio in real time. If it falls behind, the app reports that the stream was lost - the recording itself continues.
+
 ### Transcribe a conversation
 
 1. Under **Record a meeting**, select the audio devices, then choose **Transcribe live** and configure the model and language, or choose **Record for later** for local WAV capture. Changes save immediately. In Settings, **General** contains window preferences and **Transcription** contains automatic start/stop and export. **Test connection** is in the footer for the saved model when the required Azure fields are filled in; in the file mode it checks the Fast Transcription endpoint of your Speech resource. **Save transcript automatically** enables automatic Markdown export; the adjacent path and folder icon select its destination.
@@ -182,7 +185,9 @@ Markdown format with YAML frontmatter.
 **Where audio is processed depends on the mode.** Azure live transcription sends
 enabled sources to Azure Speech; Azure file transcription uploads the selected
 WAVs only after confirmation. Azure usage may incur charges. **Record for later**
-stores WAVs locally, and Windows SAPI processes audio locally. Web Speech API may
+stores WAVs locally, and Windows SAPI processes audio locally. The **local model**
+also processes audio locally: only the model file is downloaded, no audio is
+sent anywhere. Web Speech API may
 send microphone audio to an online service. Obtain participants' agreement before
 recording or sharing conversation content.
 

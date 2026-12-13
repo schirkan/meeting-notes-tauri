@@ -77,6 +77,11 @@ jobs:
       - name: Sidecar validation (published binary)
         run: npm run test:sidecar:published
 
+      # T-541: Der lokale STT-Worker gehoert ins Portable-Paket. Er wird
+      # aus dem Tag-Stand gebaut, damit das ZIP vollstaendig ist.
+      - name: Build the STT worker
+        run: cargo build --locked --release --manifest-path stt-worker/Cargo.toml
+
       - name: Assemble the portable distribution
         run: npm run dist:portable
 
@@ -134,9 +139,9 @@ jobs:
           if (-not $section.Success) { throw "No changelog section for $tag." }
           $installation = @'
           ### Installation
-          Download the ZIP and extract **all files** into a new writable folder. Keep `MeetingNotes.exe` and `MeetingNotes.Sidecar.exe` from this ZIP together. Requires Windows 11 x64 and WebView2; no .NET installation is needed.
+          Download the ZIP and extract **all files** into a new writable folder. Keep `MeetingNotes.exe`, `MeetingNotes.Sidecar.exe` and `MeetingNotesStt.exe` from this ZIP together. Requires Windows 11 x64 and WebView2; no .NET installation is needed.
 
-          Azure credentials are required only for Azure transcription. Local recording and Windows SAPI do not use Azure. The app is not code-signed, so Windows may display a security warning.
+          Azure credentials are required only for Azure transcription. Local recording, Windows SAPI and the local model do not use Azure. The app is not code-signed, so Windows may display a security warning.
           '@
           $notes = "## Meeting Notes v$version`n`n" + $section.Groups['body'].Value.Trim() + "`n`n" + $installation
           $notes | Out-File -FilePath (Join-Path $env:RUNNER_TEMP 'notes.md') -Encoding utf8
