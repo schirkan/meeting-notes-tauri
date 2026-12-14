@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.4.1 - 2026-12-14
+
+### Added
+- **Local model for audio files:** **Local model (Experimental)** can now be selected under **Transcribe audio files**. The WAV files stay on the computer, no Azure credentials are needed. The model has to be installed under **Settings > General** before the **Transcribe** button is enabled; the panel says so if it is missing.
+- The local model was checked against German speech: ten German sentences were transcribed with 100 % word accuracy, the live path delivers the same text. The test set and the script are part of the project, so the check can be repeated.
+
+### Changed
+- With the local model, the live recording now uses **one source at a time**: either the microphone or the speaker playback. The decoder handles a single stream, so both sources together remain a feature of the Azure models. The source label in the transcript follows the selection.
+- If the local model cannot be loaded, the app now names the reason instead of waiting silently: it checks the model file before the start, shows the path and passes the diagnostics of the decoder to the message and to the debug log.
+
+### Fixed
+- The local decoder no longer rejects a file transcription that starts right after another one with a "busy" error.
+
 ## v0.4.0 - 2026-12-13
 
 ### Added

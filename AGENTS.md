@@ -22,7 +22,7 @@ Aenderungschronik, historischen Build-Messungen oder Migrationsanleitungen hier 
 
 ## Aktueller Produktstand
 
-- **Meeting Notes**, Release-Stand **0.4.0**, ist eine portable Windows-11-x64-Anwendung
+- **Meeting Notes**, Release-Stand **0.4.1**, ist eine portable Windows-11-x64-Anwendung
   fuer Live-Transkripte. Azure ist Standard; Windows SAPI
   und Web Speech API sind experimentell. Modellmatrix und offene Abnahmen: [T-523](./specs/T-523-native-windows-stt-provider.md).
 - Das lokale Modell ist umgesetzt (experimentell): `nemotron-labs-unified-asr-0.6b` (Q8_0 GGUF)
@@ -32,8 +32,10 @@ Aenderungschronik, historischen Build-Messungen oder Migrationsanleitungen hier 
   bieten `nemotron-labs-unified-asr-0.6b` und `nemotron-3.5-asr-streaming-0.6b`. Design und offene
   Entscheidungen: [T-539](./specs/T-539-parakeet-v3-lokales-stt-modell.md); Messungen und Abnahmen:
   [T-540](./specs/T-540-parakeet-v3-machbarkeit-und-abnahme.md); Umsetzung und Live-Kette:
-  [T-541](./specs/T-541-stt-worker-transcribe-cpp-prozess.md). Offen sind die akustische Abnahme mit
-  funktionierendem Mikrofon, die Geometrie-Bestaetigung unter Meeting-Last und die Lizenzfrage.
+  [T-541](./specs/T-541-stt-worker-transcribe-cpp-prozess.md). Die Transkription ist mit deutschen
+  Testaufnahmen akustisch belegt (10 Saetze, 100 % Wortgenauigkeit, Datei- und Live-Pfad); offen sind
+  die Abnahme in der laufenden App mit funktionierendem Mikrofon, die Geometrie-Bestaetigung unter
+  Meeting-Last und die Lizenzfrage.
 - Eine laufende Dateitranskription laesst sich abbrechen; der Sidecar-Prozess endet mit dem Lauf, die WAV-Dateien und das bisherige Transkript bleiben unveraendert. Siehe [T-537](./specs/T-537-dateitranskription-abbrechen.md).
 - Die neue Startseite trennt Live-/lokale Aufnahme von Dateitranskription. Lokale Aufnahme speichert eine oder zwei zeitlich ausgerichtete WAV-Spuren ohne Begleitdatei und befuellt nach erfolgreichem Stop den Dateibereich. Die Spur ist stetig: die Geraeteuhr verankert sie, das Audio laeuft ohne Luecke von Paket zu Paket - der Speaker-Loopback knackt nicht mehr. Datei-Modelloptionen und Azure-Dateiendpunkt sind getrennt von Live: [T-525](./specs/T-525-batch-transkription-und-lokale-aufnahme.md).
 - Geplant ist die automatische Meeting-Titel-Erkennung aus dem Fenstertitel der Meeting-Anwendung (Teams, Zoom): der Name erscheint in UI, Markdown-Frontmatter und Dateiname des Exports. Siehe [T-530](./specs/T-530-automatische-meeting-titel-erkennung.md).
@@ -42,6 +44,10 @@ Aenderungschronik, historischen Build-Messungen oder Migrationsanleitungen hier 
 - Die gesamte Oberflaeche, alle Meldungen und die oeffentliche Doku sind
   englisch; Specs, `SPEC.md` und diese Datei bleiben intern deutsch.
   Siehe [T-516](./specs/T-516-englische-oberflaeche-und-oeffentliche-doku.md).
+- Das lokale Modell laeuft als Live-Provider mit **genau einer Quelle zur Zeit** (Mikrofon ODER
+  Speaker-Loopback), weil der Decoder einen Stream fuehrt; das Quellenlabel im Transkript folgt der Wahl.
+  In der Dateitranskription ist **Local model (Experimental)** als Modell waehlbar und arbeitet auf den
+  ausgewaehlten WAV-Spuren lokal. Siehe [T-541](./specs/T-541-stt-worker-transcribe-cpp-prozess.md).
 - Mikrofon, Speaker-Loopback oder beide Quellen sind waehlbar. Sprechererkennung
   ist fuer alle aktiven Quellen gemeinsam konfigurierbar; mindestens eine Transkriptionsquelle
   bleibt aktiv. Siehe [T-511](./specs/T-511-transkriptions-quellen-auswaehlen.md).
