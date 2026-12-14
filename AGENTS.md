@@ -209,6 +209,7 @@ Offene Abnahmen und Messverfahren: [T-500](./specs/T-500-qualitaetssicherung-und
 - Release v0.3.2 mit Nachweis der veroeffentlichten Assets: `6f7939b9-eabb-43a6-b003-7edf5fe2f3f2`.
 - Release v0.3.3 mit Nachweis der veroeffentlichten Assets: `d54e1d1b-9f30-4006-a1b1-24a4339a3285`.
 - Release v0.4.0 mit dem lokalen Modell (Worker im ZIP), Nachweis der Assets: CI 49154751580, Release 49155878634, ZIP-SHA-256 `cf4f581f7a4306fc1ebc6bc6c91cb25919f62cffc1bae30c6b4f57221911bbaf`.
+- Release v0.4.1 mit lokalem Modell fuer Dateitranskription und einer Live-Quelle zur Zeit, Nachweis der Assets: CI 49380270151, Release 49380276742, ZIP-SHA-256 `b9d60f9c257a4952ce9b8846698059b9a393ca1ac3e940c8cc481530b305a787`.
 - Unabhaengiger Batch-Dateidialog, zeitgestempelte WAVs und Vorbelegung nach Stop: `1e4f4251-fa49-4649-8fa0-2a8aaafef632`.
 - Knacken im lokalen Recording (Speaker-Loopback) behoben: `2154c490-0f6f-4171-9637-46f3571f4575`.
 - Dateitranskription abbrechen und Dialog-Schliessen korrigieren: `133f8b9e-cbcf-4c03-81dd-f165a8834bfc`.

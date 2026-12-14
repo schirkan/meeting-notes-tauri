@@ -13,6 +13,11 @@
 ### Fixed
 - The local decoder no longer rejects a file transcription that starts right after another one with a "busy" error.
 
+### Release
+- [Release v0.4.1](https://github.com/schirkan/meeting-notes-tauri/releases/tag/v0.4.1) built from commit `ff4bffa` by the successful release workflow.
+- `MeetingNotes-v0.4.1-win-x64.zip`: 19,626,868 bytes; SHA256 `b9d60f9c257a4952ce9b8846698059b9a393ca1ac3e940c8cc481530b305a787`.
+- Independently downloaded and checked: ZIP digest matches GitHub and `SHA256SUMS.txt`; all 4 internal hashes match. Five extracted files, main EXE 0.4.1, sidecar 0.4.1, worker `worker_version` 0.4.1; deployment check PASS 9 / FAIL 0.
+
 ## v0.4.0 - 2026-12-13
 
 ### Added
