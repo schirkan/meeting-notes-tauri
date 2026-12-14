@@ -6,6 +6,8 @@ type AudioSourcesProps = {
   statusRunning: boolean
   selectDevices: boolean
   speakerLoopback: boolean
+  /** T-541: Das lokale Modell rechnet genau einen Strom: nur eine Quelle. */
+  singleSource?: boolean
   batch?: boolean
   settings: UserSettings
   devices: AudioDeviceSnapshot
@@ -13,7 +15,7 @@ type AudioSourcesProps = {
 }
 
 function AudioSources(props: AudioSourcesProps) {
-  const { statusRunning, selectDevices, speakerLoopback, batch, settings, devices, setSettings } = props
+  const { statusRunning, selectDevices, speakerLoopback, singleSource, batch, settings, devices, setSettings } = props
   const sourceAction = batch ? 'Record' : 'Transcribe'
   // Zwei Quellen bedeuten zwei Audio-Streams - das kostet mehr Azure-Stunden
   // und ist nur mit einem Headset sinnvoll.
@@ -21,9 +23,15 @@ function AudioSources(props: AudioSourcesProps) {
     && speakerLoopback
     && settings.transcription.speaker
   const showHeadsetHint = !batch && bothSources
+  // T-541: Das lokale Modell rechnet genau einen Strom. Deshalb wird hier
+  // genau eine Quelle angeboten: Mikrofon ODER Speaker-Loopback.
+  const sourceHint = singleSource
+    ? 'The local model transcribes one source at a time: microphone or speaker loopback.'
+    : undefined
 
   return (
     <>
+      {sourceHint && <p className="meta">{sourceHint}</p>}
       <div className="audio-source-row full-field">
         <div className="audio-source-field">
           <span className="field-caption"><Icon name="mic" />Microphone</span>
@@ -34,7 +42,16 @@ function AudioSources(props: AudioSourcesProps) {
               checked={!selectDevices || settings.transcription.mic}
               onChange={(event) => {
                 const mic = event.currentTarget.checked
-                setSettings((prev) => ({ ...prev, transcription: { ...prev.transcription, mic, speaker: !mic || prev.transcription.speaker } }))
+                // T-541: Bei einer Quelle ist immer genau eine aktiv. Wer das
+                // Mikrofon abwaehlt, landet beim Speaker-Loopback.
+                setSettings((prev) => ({
+                  ...prev,
+                  transcription: {
+                    ...prev.transcription,
+                    mic,
+                    speaker: singleSource ? !mic : (!mic || prev.transcription.speaker)
+                  }
+                }))
               }}
               disabled={statusRunning || !speakerLoopback}
               title={speakerLoopback ? `${sourceAction} microphone` : 'This model uses the default microphone'}
@@ -72,7 +89,16 @@ function AudioSources(props: AudioSourcesProps) {
               checked={speakerLoopback && settings.transcription.speaker}
               onChange={(event) => {
                 const speaker = event.currentTarget.checked
-                setSettings((prev) => ({ ...prev, transcription: { ...prev.transcription, speaker, mic: !speaker || prev.transcription.mic } }))
+                // T-541: Bei einer Quelle ist immer genau eine aktiv. Wer den
+                // Speaker-Loopback abwaehlt, landet beim Mikrofon.
+                setSettings((prev) => ({
+                  ...prev,
+                  transcription: {
+                    ...prev.transcription,
+                    speaker,
+                    mic: singleSource ? !speaker : (!speaker || prev.transcription.mic)
+                  }
+                }))
               }}
               disabled={statusRunning || !speakerLoopback}
               title={speakerLoopback ? `${sourceAction} speaker loopback` : 'Speaker loopback is not supported by this model'}

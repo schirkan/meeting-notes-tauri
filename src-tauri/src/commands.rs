@@ -276,7 +276,7 @@ async fn start_recording_with_origin(
         // erste Audio nicht ins Leere geht. Scheitert der Sidecar, geht
         // der Worker wieder zu Ende.
         let local_session = if options.use_local_stt {
-            Some(start_local_stt_session(app, &language).await?)
+            Some(start_local_stt_session(app, &language, &options.local_stream_id).await?)
         } else {
             None
         };
@@ -356,14 +356,32 @@ async fn start_recording_with_origin(
 async fn start_local_stt_session(
     app: &AppHandle,
     language: &str,
+    stream_id: &str,
 ) -> Result<crate::stt_live::LiveSession, String> {
     let dir = crate::stt_commands::model_dir(app)?;
     if !crate::stt_model::is_installed(&dir, &crate::stt_model::NEMOTRON_UNIFIED_Q8) {
         return Err("Download the local model before starting a local transcription.".into());
     }
     let model_path = crate::stt_model::model_path(&dir, &crate::stt_model::NEMOTRON_UNIFIED_Q8);
+    // T-541: Die Datei muss lesbar sein, sonst bleibt der Worker beim
+    // Laden ohne Antwort und der Nutzer sieht nur einen Timeout.
+    if let Err(error) = std::fs::File::open(&model_path) {
+        return Err(format!(
+            "The local model cannot be opened at {}. Download it again in Settings. ({error})",
+            model_path.display()
+        ));
+    }
     let language = crate::stt_live::worker_language(Some(language));
-    crate::stt_live::LiveSession::start(app, &model_path, language.as_deref()).await
+    // T-541: Der Ladevorgang dauert auf schwachen Rechnern einige Sekunden.
+    // Die Diagnose nennt, woran es liegt, wenn der Worker nicht antwortet.
+    push_and_emit_debug(
+        app,
+        &app.state::<AppState>(),
+        DebugLogEntrySource::Main,
+        DebugLogEntryLevel::Info,
+        format!("Local STT: starting the worker and loading the model ({stream_id})."),
+    );
+    crate::stt_live::LiveSession::start(app, &model_path, language.as_deref(), stream_id).await
 }
 
 fn recording_options(
@@ -374,6 +392,7 @@ fn recording_options(
         sample_rate: 16_000,
         use_sapi: false,
         use_local_stt: false,
+        local_stream_id: crate::stt_live::STREAM_ID.to_string(),
         transcription: user.transcription,
         diarization: false,
         auto_language_detection: false,
@@ -397,10 +416,19 @@ fn recording_options(
             // Sidecar nimmt nur auf und reicht das PCM weiter.
             options.use_local_stt = true;
             options.transcription.audio_mode = settings::AudioMode::DualMono;
-            // Der Worker rechnet nur einen Strom: der Mikrofonstrom.
-            // Der Loopback wuerde einen zweiten Worker brauchen.
-            options.transcription.speaker = false;
-            options.transcription.mic = true;
+            // Der Worker rechnet genau einen Strom. Der Nutzer waehlt die
+            // Quelle: Mikrofon ODER Speaker-Loopback. Beide zugleich braucht
+            // einen zweiten Worker.
+            let wants_speaker = options.transcription.speaker;
+            let wants_mic = options.transcription.mic;
+            let speaker_only = wants_speaker && !wants_mic;
+            options.transcription.speaker = speaker_only;
+            options.transcription.mic = !speaker_only;
+            options.local_stream_id = if speaker_only {
+                crate::stt_live::SPEAKER_STREAM_ID.to_string()
+            } else {
+                crate::stt_live::STREAM_ID.to_string()
+            };
         }
         settings::RecognitionProvider::Azure => {
             let azure = azure.ok_or("The Azure configuration is missing or invalid. Check the transcription model and connection settings.")?;

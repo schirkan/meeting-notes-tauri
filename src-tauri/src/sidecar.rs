@@ -44,6 +44,10 @@ pub struct SidecarOptions {
     /// und erkennt selbst nichts.
     #[serde(default)]
     pub use_local_stt: bool,
+    /// Der PCM-Strom, den der lokale Worker rechnet: "mic" oder
+    /// "speaker" (T-541). Der Worker kennt nur einen Strom.
+    #[serde(default)]
+    pub local_stream_id: String,
     #[serde(default)]
     pub transcription: crate::settings::TranscriptionSettings,
     #[serde(

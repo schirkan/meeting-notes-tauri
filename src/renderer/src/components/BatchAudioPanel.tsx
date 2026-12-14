@@ -9,9 +9,10 @@ import { Spinner } from './Spinner'
 const sourceLabels = { mic: 'Microphone', speaker: 'Speaker' }
 
 // Speaker recognition per model: the Azure file API supports it for both Azure
-// models, Windows SAPI has no diarization at all.
+// models, Windows SAPI and the local model have no diarization at all.
 function diarizationHint(model: FileTranscriptionSettings['model']): string | undefined {
   if (model === 'windows-sapi') return 'Windows SAPI does not support speaker recognition'
+  if (model === 'local-stt') return 'The local model does not support speaker recognition'
   if (model === 'mai-transcribe-2-streaming') return 'Azure MAI Transcribe supports speaker recognition for files'
   return undefined
 }
@@ -29,12 +30,17 @@ type BatchAudioPanelProps = {
   onTranscribe: () => Promise<void>
   onCancel: () => Promise<void>
   cancelling: boolean
+  /** T-541: Das lokale Modell muss installiert sein, bevor Dateien laufen. */
+  localModelInstalled: boolean
 }
 
 export function BatchAudioPanel(props: BatchAudioPanelProps) {
   const { slots, defaults, action, disabled } = props
   const { model } = defaults
   const native = model === 'windows-sapi'
+  // T-541: Das lokale Modell laeuft ohne Sprechererkennung.
+  const local = model === 'local-stt'
+  const missingLocalModel = local && !props.localModelInstalled
   const hasFiles = Boolean(slots.mic || slots.speaker)
   return (
     <section className="home-workflow" aria-labelledby="file-workflow-heading">
@@ -83,7 +89,7 @@ export function BatchAudioPanel(props: BatchAudioPanelProps) {
         <h3 id="file-model-heading">Transcription model</h3>
         <select aria-labelledby="file-model-heading" value={model} disabled={disabled} onChange={(event) => {
           const value = event.currentTarget.value
-          if (value === 'standard' || value === 'mai-transcribe-2-streaming' || value === 'windows-sapi') props.onDefaultsChange({ model: value })
+          if (value === 'standard' || value === 'mai-transcribe-2-streaming' || value === 'windows-sapi' || value === 'local-stt') props.onDefaultsChange({ model: value })
         }}>
           {Object.entries(BATCH_MODELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select>
@@ -99,19 +105,20 @@ export function BatchAudioPanel(props: BatchAudioPanelProps) {
           </select>
         </label>
         <label className="checkbox-field" title={diarizationHint(model)}>
-          <input type="checkbox" checked={!native && defaults.diarization} disabled={disabled || native}
+          <input type="checkbox" checked={!native && !local && defaults.diarization} disabled={disabled || native || local}
             onChange={(event) => props.onDefaultsChange({ diarization: event.currentTarget.checked })} />Speaker recognition
         </label>
       </div>
       <div className="home-actions">
         {!hasFiles && <span className="meta" id="transcribe-hint">Select at least one WAV to continue.</span>}
+        {missingLocalModel && <span className="meta" id="local-model-hint">Download the local model in Settings before transcribing files with it.</span>}
         {action === 'transcribe' && <span className="home-busy-hint"><Spinner label="Transcription in progress" />Transcribing the selected audio…</span>}
         {native && <button type="button" onClick={() => void props.onCheckModel()} disabled={disabled}>Check model availability</button>}
         {action === 'transcribe' && <button type="button" onClick={() => void props.onCancel()} disabled={props.cancelling}>
           {props.cancelling ? 'Cancelling…' : 'Cancel'}
         </button>}
         <button className="primary-button" type="button" onClick={() => void props.onTranscribe()}
-          aria-describedby={!hasFiles ? 'transcribe-hint' : undefined} disabled={disabled || !hasFiles}>
+          aria-describedby={!hasFiles ? 'transcribe-hint' : missingLocalModel ? 'local-model-hint' : undefined} disabled={disabled || !hasFiles || missingLocalModel}>
           {action === 'transcribe' ? <><Spinner label="Transcribing the selected audio" />Transcribing…</> : 'Transcribe'}
         </button>
       </div>

@@ -387,6 +387,17 @@ fn handle(command: Command, state: &mut State, events: &Sender<Event>) -> bool {
                 ));
                 return false;
             }
+            // Ein gerade fertig gewordener Dateiauftrag haelt seinen Thread
+            // noch einen Moment. Auf das Ende warten statt BUSY zu melden:
+            // sonst schlaegt der naechste Auftrag derselben App fehl.
+            if !state.stream_alive() && state.job_alive() {
+                for _ in 0..200 {
+                    if !state.job_alive() {
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+            }
             if state.busy() {
                 let _ = events.send(error(
                     "BUSY",

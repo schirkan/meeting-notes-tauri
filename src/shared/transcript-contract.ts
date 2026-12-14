@@ -129,7 +129,7 @@ export interface TranscriptApi {
   start: (expectedProvider: TranscriptProvider | 'unsupported', expectedMode: TranscriptionMode, requestedAtMs: number, meetingTitle?: string) => Promise<TranscriptStatus>
   pickBatchAudio: () => Promise<string | null>
   inspectBatchAudio: (path: string) => Promise<BatchAudioInspection>
-  transcribeBatchAudio: (tracks: BatchAudioTrack[], expectedProvider: Exclude<TranscriptProvider, 'web-speech' | 'local-stt'>, expectedModel?: AzureSpeechModel) => Promise<TranscriptSegment[]>
+  transcribeBatchAudio: (tracks: BatchAudioTrack[], expectedProvider: Exclude<TranscriptProvider, 'web-speech'>, expectedModel?: AzureSpeechModel) => Promise<TranscriptSegment[]>
   /** Bricht die laufende Dateitranskription ab (T-537). */
   cancelBatchTranscription: () => Promise<void>
   stop: () => Promise<TranscriptStatus>

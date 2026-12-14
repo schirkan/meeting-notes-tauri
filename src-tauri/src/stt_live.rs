@@ -16,14 +16,18 @@ use std::sync::Mutex as StdMutex;
 
 use chrono::{DateTime, Utc};
 use serde::Serialize;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 use tokio::sync::{mpsc, oneshot};
 
 use crate::events;
 use crate::stt_worker::{StreamGeometry, SttWorker, WorkerEvent};
 
 /// The stream id of the live session. The worker accepts one active stream.
+/// Das lokale Modell rechnet genau einen Strom: das Mikrofon oder den
+/// Speaker-Loopback (T-541).
 pub const STREAM_ID: &str = "mic";
+/// Der Stream des Speaker-Loopback, wenn der Nutzer ihn als Quelle waehlt.
+pub const SPEAKER_STREAM_ID: &str = "speaker";
 
 /// Timeout for the final transcript of a live session.
 const FINALIZE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
@@ -88,13 +92,40 @@ impl LiveSession {
         app: &AppHandle,
         model_path: &Path,
         language: Option<&str>,
+        stream_id: &str,
     ) -> Result<Self, String> {
         let mut worker = SttWorker::spawn(app).await.map_err(|e| e.to_string())?;
-        worker
-            .load(model_path, 0)
-            .await
-            .map_err(|e| e.to_string())?;
-        let stream_id = STREAM_ID.to_string();
+        if let Err(error) = worker.load(model_path, 0).await {
+            // T-541: Die Diagnosezeilen des Workers nennen den Grund
+            // (unlesbares Modell, fehlender Speicher, abgestuerzter
+            // Prozess). Ohne sie bleibt nur "Timeout".
+            let details = worker.diagnostics().await;
+            // Die letzten Zeilen stehen auch im Debug-Log: dort sieht man,
+            // an welcher Stelle der Worker beim Laden stand.
+            for line in details.iter().rev().take(6).rev() {
+                crate::commands::push_and_emit_debug(
+                    app,
+                    &app.state::<crate::state::AppState>(),
+                    crate::state::DebugLogEntrySource::Main,
+                    crate::state::DebugLogEntryLevel::Warn,
+                    format!("[stt] {line}"),
+                );
+            }
+            let tail = details
+                .iter()
+                .rev()
+                .take(3)
+                .cloned()
+                .collect::<Vec<String>>()
+                .join(" | ");
+            let _ = worker.shutdown().await;
+            return Err(if tail.is_empty() {
+                error.to_string()
+            } else {
+                format!("{} ({tail})", error)
+            });
+        }
+        let stream_id = stream_id.to_string();
         worker
             .stream_begin(&stream_id, language, StreamGeometry::default())
             .await
@@ -185,7 +216,8 @@ impl LiveSession {
                                 );
                             }
                             WorkerEvent::Final { text, language, segments, .. } => {
-                                let final_segments = build_final_segments(&segments, &started_at);
+                                let final_segments =
+                                    build_final_segments(&segments, &started_at, &bridge_stream_id);
                                 events::emit_segment(
                                     &handle,
                                     &LiveSegment {
@@ -309,12 +341,15 @@ impl LiveSession {
 fn build_final_segments(
     segments: &[crate::stt_worker::Segment],
     started_at: &DateTime<Utc>,
+    stream_id: &str,
 ) -> Vec<LiveSegment> {
     segments
         .iter()
         .map(|segment| LiveSegment {
             id: uuid::Uuid::new_v4().to_string(),
-            source: STREAM_ID.to_string(),
+            // T-541: Das Quellenlabel folgt dem gewaehlten Strom: "mic" oder
+            // "speaker".
+            source: stream_id.to_string(),
             speaker: String::new(),
             timestamp_iso: (*started_at + chrono::Duration::milliseconds(segment.t1_ms))
                 .to_rfc3339(),
@@ -430,6 +465,7 @@ mod tests {
                 text: " Hallo ".into(),
             }],
             &started,
+            STREAM_ID,
         );
         assert_eq!(segments.len(), 1);
         assert_eq!(segments[0].text, "Hallo");
@@ -438,5 +474,22 @@ mod tests {
         let stamp = chrono::DateTime::parse_from_rfc3339(&segments[0].timestamp_iso)
             .expect("timestamp is RFC 3339");
         assert!((stamp.timestamp_millis() - started.timestamp_millis() - 1_500).abs() <= 2);
+    }
+
+    #[test]
+    fn final_segments_use_the_chosen_source() {
+        // T-541: Beim Speaker-Loopback steht "speaker" im Transkript, nicht
+        // immer "mic".
+        let started = Utc::now();
+        let segments = build_final_segments(
+            &[crate::stt_worker::Segment {
+                t0_ms: 0,
+                t1_ms: 100,
+                text: "Hallo".into(),
+            }],
+            &started,
+            SPEAKER_STREAM_ID,
+        );
+        assert_eq!(segments[0].source, "speaker");
     }
 }

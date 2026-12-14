@@ -10,6 +10,8 @@ export type AzureSpeechModel = 'standard' | 'mai-transcribe-2-streaming'
 export type RecognitionProvider = 'windows-sapi' | 'web-speech' | 'local-stt' | 'unsupported'
 /** Modelle der Dateitranskription; das lokale Modell laeuft im eigenen Worker (T-541). */
 export type SpeechModel = Exclude<RecognitionProvider, 'unsupported' | 'local-stt'> | AzureSpeechModel
+/** Modelle der Dateitranskription. Das lokale Modell kommt dazu (T-541). */
+export type FileSpeechModel = Exclude<SpeechModel, 'web-speech'> | 'local-stt'
 export type TranscriptionMode = 'live' | 'batch'
 
 /** Clock format of the transcript timestamps (T-532). */
@@ -91,7 +93,7 @@ export interface UserSettings {
 }
 
 export interface FileTranscriptionSettings {
-  model: Exclude<SpeechModel, 'web-speech'>
+  model: FileSpeechModel
   language: string
   autoLanguageDetection: boolean
   diarization: boolean

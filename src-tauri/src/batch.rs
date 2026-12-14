@@ -443,6 +443,8 @@ async fn run_batch_audio(
     }
     let requested_model = if provider == RecognitionProvider::WindowsSapi {
         Some("windows-sapi")
+    } else if provider == RecognitionProvider::LocalStt {
+        Some("local-stt")
     } else {
         expected_model.as_deref()
     };
@@ -472,6 +474,16 @@ async fn run_batch_audio(
     // T-537: Der Abbruch gilt fuer den ganzen Lauf, also fuer alle Spuren.
     let cancel = app.state::<BatchCancel>();
     let baseline = cancel.baseline();
+    // T-541: Das lokale Modell laeuft im eigenen Worker-Prozess, nicht im
+    // Sidecar. Die Dateitranskription nimmt daher einen anderen Weg.
+    if provider == RecognitionProvider::LocalStt {
+        let language = if auto_language {
+            None
+        } else {
+            crate::stt_live::worker_language(Some(language))
+        };
+        return run_local_batch_audio(app, tracks, language, &cancel, baseline).await;
+    }
     let azure = if provider == RecognitionProvider::Azure {
         let mut config = azure.ok_or(
             "Enter Azure credentials before transcribing. The recording is still saved locally.",
@@ -652,6 +664,115 @@ async fn run_batch_audio(
     }
     segments.sort_by_key(|(time, _)| *time);
     Ok(segments.into_iter().map(|(_, segment)| segment).collect())
+}
+
+/// Dateitranskription mit dem lokalen Modell (T-541).
+///
+/// Der Worker laeuft als eigener Prozess; der Sidecar wird dafuer nicht
+/// gestartet. Jede Spur wird als WAV transkribiert und die Segmente werden
+/// auf den Startzeitpunkt der Spur gelegt.
+async fn run_local_batch_audio(
+    app: &AppHandle,
+    tracks: Vec<InputTrack>,
+    language: Option<String>,
+    cancel: &BatchCancel,
+    baseline: u64,
+) -> Result<Vec<BatchSegment>, String> {
+    let dir = crate::stt_commands::model_dir(app)?;
+    if !crate::stt_model::is_installed(&dir, &crate::stt_model::NEMOTRON_UNIFIED_Q8) {
+        return Err("Download the local model before transcribing a file.".into());
+    }
+    let model_path = crate::stt_model::model_path(&dir, &crate::stt_model::NEMOTRON_UNIFIED_Q8);
+    let mut worker = crate::stt_worker::SttWorker::spawn(app)
+        .await
+        .map_err(|error| error.to_string())?;
+    let outcome = local_batch_segments(
+        &mut worker,
+        &model_path,
+        &tracks,
+        language.as_deref(),
+        cancel,
+        baseline,
+    )
+    .await;
+    let _ = worker.shutdown().await;
+    outcome
+}
+
+async fn local_batch_segments(
+    worker: &mut crate::stt_worker::SttWorker,
+    model_path: &Path,
+    tracks: &[InputTrack],
+    language: Option<&str>,
+    cancel: &BatchCancel,
+    baseline: u64,
+) -> Result<Vec<BatchSegment>, String> {
+    worker
+        .load(model_path, 0)
+        .await
+        .map_err(|error| error.to_string())?;
+    let session_id = uuid::Uuid::new_v4().to_string();
+    let mut timed: Vec<(DateTime<Utc>, BatchSegment)> = Vec::new();
+    for (index, track) in tracks.iter().enumerate() {
+        let source = track.source.as_str();
+        let origin = track.started_at.ok_or("Missing start time.")?;
+        let job_id = format!("batch-{index}");
+        let writer = worker.writer();
+        let file = tokio::select! {
+            result = worker.transcribe_file(&job_id, &track.path, language, crate::stt_worker::FILE_TIMEOUT) => {
+                result.map_err(|error| error.to_string())?
+            }
+            _ = cancel.wait_after(baseline) => {
+                let _ = writer.cancel(None, Some(&job_id)).await;
+                return Err(CANCELLED_MESSAGE.to_string());
+            }
+        };
+        let transcript_language = file.transcript.language.clone();
+        for segment in &file.transcript.segments {
+            let text = segment.text.trim();
+            if text.is_empty() {
+                continue;
+            }
+            let offset = u64::try_from(segment.t0_ms.max(0)).unwrap_or_default();
+            let time = phrase_time(origin, Some(offset), true)?;
+            timed.push((
+                time,
+                BatchSegment {
+                    id: uuid::Uuid::new_v4().to_string(),
+                    session_id: session_id.clone(),
+                    source,
+                    // Das lokale Modell erkennt keine Sprecher.
+                    speaker: String::new(),
+                    speaker_identified: false,
+                    language: transcript_language.clone(),
+                    timestamp_iso: time.to_rfc3339(),
+                    text: text.to_string(),
+                    state: "final",
+                },
+            ));
+        }
+        if file.transcript.segments.is_empty() {
+            let text = file.transcript.text.trim();
+            if !text.is_empty() {
+                timed.push((
+                    origin,
+                    BatchSegment {
+                        id: uuid::Uuid::new_v4().to_string(),
+                        session_id: session_id.clone(),
+                        source,
+                        speaker: String::new(),
+                        speaker_identified: false,
+                        language: transcript_language.clone(),
+                        timestamp_iso: origin.to_rfc3339(),
+                        text: text.to_string(),
+                        state: "final",
+                    },
+                ));
+            }
+        }
+    }
+    timed.sort_by_key(|(time, _)| *time);
+    Ok(timed.into_iter().map(|(_, segment)| segment).collect())
 }
 
 fn phrase_time(

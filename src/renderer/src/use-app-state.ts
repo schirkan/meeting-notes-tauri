@@ -902,7 +902,11 @@ export function useAppState(aboutOpen: boolean) {
     setIdleSettings((previous) => ({
       ...previous, transcription: {
         ...previous.transcription,
-        provider: isAzureSpeechModel(model) ? undefined : model
+        provider: isAzureSpeechModel(model) ? undefined : model,
+        // T-541: Das lokale Modell rechnet genau einen Strom. Waren beide
+        // Quellen aktiv, bleibt das Mikrofon; der Speaker-Loopback laesst
+        // sich danach allein waehlen.
+        ...(model === 'local-stt' && previous.transcription.mic && previous.transcription.speaker ? { speaker: false } : {})
       }
     }), azure)
   }
@@ -1301,8 +1305,14 @@ export function useAppState(aboutOpen: boolean) {
       return
     }
     if (!tracks.length) return
-    const provider = batchModel === 'windows-sapi' ? batchModel : 'azure'
+    const provider = batchModel === 'windows-sapi' || batchModel === 'local-stt' ? batchModel : 'azure'
     const model = isAzureSpeechModel(batchModel) ? batchModel : undefined
+    // T-541: Das lokale Modell braucht keinen Azure-Zugang, aber ein
+    // installiertes Modell.
+    if (batchModel === 'local-stt' && sttModel?.installed !== true) {
+      reportBatchConfigurationError('Download the local model in Settings before transcribing files with it.')
+      return
+    }
     if (model) {
       const azure = configState?.config
       if (!azure?.region.trim() || !azure.speechKey.trim()) {
@@ -1325,7 +1335,9 @@ export function useAppState(aboutOpen: boolean) {
       const finals = result.filter((segment) => segment.state === 'final' && segment.text.trim())
       if (!finals.length) throw new Error(provider === 'windows-sapi'
         ? 'Windows SAPI recognized no speech. Check the selected language and listen to the WAV. See Debug log for input level and rejected speech. Your files and previous transcript are unchanged.'
-        : 'No speech was recognized. The selected audio and previous transcript are unchanged.')
+        : provider === 'local-stt'
+          ? 'The local model recognized no speech in the selected audio. Your files and previous transcript are unchanged.'
+          : 'No speech was recognized. The selected audio and previous transcript are unchanged.')
       if (recordingGenerationRef.current !== generation) throw new Error('A recording started while transcription was in progress. The selected audio is still available.')
       const startedAt = earliestTrackStart(tracks)
       setSegments(finals)

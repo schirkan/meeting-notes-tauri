@@ -34,7 +34,10 @@ pub const PROTOCOL_VERSION: &str = "1.0.0";
 pub const SAMPLE_RATE: u32 = 16_000;
 
 pub const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(15);
-pub const LOAD_TIMEOUT: Duration = Duration::from_secs(120);
+/// Timeout for loading the model. The first load memory-maps about 740 MiB
+/// and converts part of the weights; on a small machine that can take a
+/// while. T-541: the timeout also carries the worker's diagnostics.
+pub const LOAD_TIMEOUT: Duration = Duration::from_secs(300);
 pub const STREAM_BEGIN_TIMEOUT: Duration = Duration::from_secs(30);
 pub const FINALIZE_TIMEOUT: Duration = Duration::from_secs(120);
 pub const FILE_TIMEOUT: Duration = Duration::from_secs(3_600);
@@ -552,7 +555,7 @@ impl SttWorker {
             "threads": threads,
         }))
         .await?;
-        match self
+        let event = self
             .wait_for(
                 |event| {
                     matches!(
@@ -563,8 +566,29 @@ impl SttWorker {
                 LOAD_TIMEOUT,
                 "load",
             )
-            .await?
-        {
+            .await;
+        // Ein Timeout ohne den Grund ist nicht hilfreich: die Diagnosezeilen
+        // des Workers (stderr) nennen den echten Grund, zum Beispiel ein
+        // unlesbares Modell oder einen fehlenden Speicher.
+        let event = match event {
+            Ok(event) => event,
+            Err(error @ SttError::Timeout(_)) => {
+                let details = self.diagnostics().await;
+                let tail = details
+                    .iter()
+                    .rev()
+                    .take(3)
+                    .cloned()
+                    .collect::<Vec<String>>()
+                    .join(" | ");
+                if tail.is_empty() {
+                    return Err(error);
+                }
+                return Err(SttError::Timeout(format!("load ({tail})")));
+            }
+            Err(error) => return Err(error),
+        };
+        match event {
             WorkerEvent::Loaded {
                 arch,
                 variant,

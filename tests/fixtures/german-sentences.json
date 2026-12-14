@@ -1,0 +1,16 @@
+{
+  "source": "https://tatoeba.org (deutsche Audio- und Satzexporte)",
+  "note": "Solltexte der lokalen Testaufnahmen; Lizenz und Urheber stehen im Tatoeba-Index.",
+  "sentences": [
+    { "audio_id": "14", "sentence_id": "136", "user": "BraveSentry", "license": "", "text": "Willst du mich verdammt nochmal auf den Arm nehmen?!" },
+    { "audio_id": "17", "sentence_id": "140", "user": "BraveSentry", "license": "", "text": "Es ist wundervoll in Amerika zu sein, wenn man hier ist, um Geld zu verdienen." },
+    { "audio_id": "33", "sentence_id": "169", "user": "BraveSentry", "license": "", "text": "Jeder Mensch, der allein ist, ist allein, weil er Angst vor den anderen hat." },
+    { "audio_id": "34", "sentence_id": "172", "user": "BraveSentry", "license": "", "text": "Ich kann es ihr jetzt nicht sagen. Das ist nicht mehr so einfach." },
+    { "audio_id": "67", "sentence_id": "249", "user": "BraveSentry", "license": "", "text": "Du kannst vermutlich erahnen, was indessen passiert." },
+    { "audio_id": "68", "sentence_id": "250", "user": "BraveSentry", "license": "", "text": "Bevor du dich versiehst, wirst du in der Zeitung sein." },
+    { "audio_id": "79", "sentence_id": "271", "user": "BraveSentry", "license": "", "text": "Wieso tut dir etwas leid, das du nicht gemacht hast?" },
+    { "audio_id": "82", "sentence_id": "274", "user": "BraveSentry", "license": "", "text": "Was auch immer ich tue, sie sagt, ich kann es besser." },
+    { "audio_id": "94", "sentence_id": "289", "user": "BraveSentry", "license": "", "text": "Mir gehen in diesen Tagen zu viele Dinge durch den Kopf." },
+    { "audio_id": "95", "sentence_id": "292", "user": "BraveSentry", "license": "", "text": "Du kannst nicht von mir erwarten, dass ich immer an alles denke!" }
+  ]
+}

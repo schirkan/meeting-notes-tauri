@@ -223,8 +223,9 @@ impl RecognitionProvider {
         *self == Self::Azure
     }
 
+    /// Das lokale Modell kann auch Dateien transkribieren (T-541).
     pub fn supports_batch(self) -> bool {
-        matches!(self, Self::Azure | Self::WindowsSapi)
+        matches!(self, Self::Azure | Self::WindowsSapi | Self::LocalStt)
     }
 
     pub fn as_str(self) -> &'static str {

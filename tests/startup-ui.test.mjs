@@ -1062,7 +1062,8 @@ test('Two explicitly assigned WAVs require Azure consent and export from the ear
     const form = fileWorkflow(page)
     const modelSelect = form.getByLabel('Transcription model')
     await modelSelect.waitFor()
-    assert.deepEqual(await modelSelect.locator('option').allTextContents(), ['Azure Speech (standard)', 'Azure MAI Transcribe (Preview)', 'Windows SAPI (Experimental)'])
+    // T-541: Das lokale Modell ist auch in der Dateitranskription waehlbar.
+    assert.deepEqual(await modelSelect.locator('option').allTextContents(), ['Azure Speech (standard)', 'Azure MAI Transcribe (Preview)', 'Windows SAPI (Experimental)', 'Local model (Experimental)'])
     await modelSelect.selectOption(model)
     assert.equal(await form.getByRole('button', { name: /test.*connection|check model availability/i }).count(), 0)
     const pickMic = form.getByRole('button', { name: 'Select file for microphone WAV' })

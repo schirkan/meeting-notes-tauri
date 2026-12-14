@@ -148,7 +148,8 @@ export function App() {
       || (configDraft.batchEndpoint.trim() || configDraft.endpoint.trim()).length === 0
     : !hasAzureConnectionFields(configDraft)
   const audioPanel = <AudioPanel statusRunning={batchBusy} batch={batch} settings={settings} devices={devices} setSettings={setIdleSettings}
-    selectDevices={savedFeatures.selectDevices} speakerLoopback={savedFeatures.speakerLoopback} />
+    selectDevices={savedFeatures.selectDevices} speakerLoopback={savedFeatures.speakerLoopback}
+    singleSource={savedFeatures.model === 'local-stt'} />
 
   return (
     <main className="container" onContextMenu={(event) => {
@@ -236,7 +237,8 @@ export function App() {
           <BatchAudioPanel slots={batchAudioSlots} defaults={fileDefaults} action={batchAction}
             disabled={controlsDisabled} onDefaultsChange={setFileDefaults} onPick={onPickBatchAudio} onClear={onClearBatchAudio}
             onChangeStart={onChangeBatchStart} onCheckModel={onCheckBatchModel} onTranscribe={onTranscribeBatchAudio}
-        onCancel={onCancelBatchAudio} cancelling={batchCancelling} />
+            onCancel={onCancelBatchAudio} cancelling={batchCancelling}
+            localModelInstalled={sttModel?.installed === true} />
         </div></div> : <div className={`layout-grid console-grid ${showSpeakers ? '' : 'inspector-hidden'}`}>
           <TranscriptPanel
             segments={segments}
