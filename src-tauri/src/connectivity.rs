@@ -499,13 +499,20 @@ mod tests {
         let key = KeyPair::generate().unwrap();
         let cert = params.self_signed(&key).unwrap();
 
-        let server_config = ServerConfig::builder()
-            .with_no_client_auth()
-            .with_single_cert(
-                vec![cert.der().clone()],
-                PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key.serialized_der().to_vec())),
-            )
-            .unwrap();
+        // rustls 0.23.49 hat `ServerConfig::builder()` deprecated. Provider
+        // (aws-lc-rs wie in Cargo.toml) und Protokollversionen werden deshalb
+        // explizit gesetzt.
+        let server_config = ServerConfig::builder_with_provider(Arc::new(
+            rustls::crypto::aws_lc_rs::default_provider(),
+        ))
+        .with_protocol_versions(rustls::DEFAULT_VERSIONS)
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(
+            vec![cert.der().clone()],
+            PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key.serialized_der().to_vec())),
+        )
+        .unwrap();
         let acceptor = TlsAcceptor::from(Arc::new(server_config));
 
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

@@ -106,6 +106,39 @@ NAudio-Doku — nicht geschaetzt, sondern am Code und an der API gemessen.*
 **Summe:** ≈ 1 Tag Code (Pipeline-Umbau, Resampler-Entfall, Aufräumen, Tests)
 plus ein Verifikationsfenster mit Audio-Hardware.
 
+## Nachtrag 2026-12-19: Komplett-Update mit Sicherheits-Pin
+
+Nach Nutzerwunsch wurden alle Abhaengigkeiten auf die aktuelle stabile Version
+gehoeben, geprueft und ohne neues Release committed (Entscheidung und Beleg in
+[AD-025](../DECISIONS.md)).
+
+- **npm:** `npm update` (TypeScript 7.1.2, Vite 8.4.4, `@tauri-apps/cli`
+  2.13.1, `@tauri-apps/api` 2.13.0, `@tauri-apps/plugin-dialog` 2.9.0,
+  Playwright 1.66.1, `@vitejs/plugin-react` 6.3.1, `@types/node` 26.6.12,
+  `@types/react` 19.3.4), Biome von 2.6.9 auf 2.6.11 mit angepasstem
+  Schema-Verweis in `biome.json`. `npm outdated` meldet nichts mehr,
+  `npm audit` 0 Vulnerabilities.
+- **Cargo:** `cargo update` in `src-tauri` (tauri 2.13.1, tauri-build 2.8.1,
+  tauri-runtime 2.13.1, wry 0.58.2, tray-icon 0.27.0, rustls 0.23.49 u.a.) und
+  im `stt-worker` (cc 1.15.0).
+- **NuGet:** NAudio 3.4.0, `System.Speech` 11.0.1,
+  `Microsoft.CognitiveServices.Speech` 1.53.2, `Azure.Core` 1.65.1,
+  `Microsoft.IdentityModel.Abstractions` 8.25.0, `System.ClientModel` 1.18.0
+  sowie die System-/Microsoft.Extensions-Pakete auf 11.0.1.
+- **Sicherheits-Pin:** `System.Text.Json` 11.0.0 -> **11.0.1** (NU1903,
+  GHSA-jhxf-6qff-p2jg und GHSA-mr7c-36pq-2g89). `dotnet list package
+  --vulnerable --include-transitive` meldet danach keine anfaelligen Pakete.
+- **Code-Anpassung:** rustls 0.23.49 hat `ServerConfig::builder()`
+  deprecated; der HTTPS-Regressions-test in `src-tauri/src/connectivity.rs`
+  setzt Provider und Protokollversionen jetzt explizit.
+
+**Verifiziert (19.12.2026):** Typecheck, Biome-Lint, 160 Node-Tests,
+Spec-Konsistenz, `dotnet format --verify-no-changes`, Sidecar-Build mit
+0 Warnungen, 802 Sidecar-Assertions (MediaFoundation-Stichprobe SKIPPED),
+`cargo check`, `cargo clippy --all-targets -- -D warnings` und `cargo test`
+(96 Tests) fuer `src-tauri` sowie `cargo check` fuer den STT-Worker - jeweils
+mit der CI-Toolchain **Rust 1.96.0**. Kein Release, kein Tag.
+
 ## Offene Punkte
 - **Zielsystem braucht jetzt .NET 10 Runtime** (win-x64) statt .NET 8. Das ist
   eine Anforderung an die Zielmaschine und muss beim Clean-Machine-Deployment

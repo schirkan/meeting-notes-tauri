@@ -6,7 +6,7 @@
       NuGet-Update entfernt, da die aktuellen System-Pakete es nicht mehr
       unterstuetzen. RollForward=Major erlaubt hoehere, nicht aeltere Runtimes.
 
-      .NET 8 ist mit NAudio 3.3.0 nicht moeglich (NU1202: Paket unterstuetzt nur
+      .NET 8 ist mit NAudio 3.4.0 nicht moeglich (NU1202: Paket unterstuetzt nur
       net9.0). Siehe specs/T-512-sidecar-targetframeworks-und-single-file.md.
     -->
     <TargetFramework>net10.0-windows</TargetFramework>
@@ -47,27 +47,30 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="NAudio" Version="3.3.0" />
-    <PackageReference Include="System.Speech" Version="11.0.0" />
-    <PackageReference Include="Microsoft.CognitiveServices.Speech" Version="1.53.1" />
+    <PackageReference Include="NAudio" Version="3.4.0" />
+    <PackageReference Include="System.Speech" Version="11.0.1" />
+    <PackageReference Include="Microsoft.CognitiveServices.Speech" Version="1.53.2" />
   </ItemGroup>
 
   <!-- Pin transitive dependencies to current stable versions as well. -->
   <ItemGroup>
-    <PackageReference Include="Azure.Core" Version="1.65.0" />
-    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="11.0.0" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="11.0.0" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.0" />
-    <PackageReference Include="Microsoft.Extensions.Diagnostics.Abstractions" Version="11.0.0" />
-    <PackageReference Include="Microsoft.Extensions.FileProviders.Abstractions" Version="11.0.0" />
-    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="11.0.0" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0" />
-    <PackageReference Include="Microsoft.Extensions.Options" Version="11.0.0" />
-    <PackageReference Include="Microsoft.Extensions.Primitives" Version="11.0.0" />
-    <PackageReference Include="Microsoft.IdentityModel.Abstractions" Version="8.23.0" />
-    <PackageReference Include="System.ClientModel" Version="1.17.0" />
-    <PackageReference Include="System.Memory.Data" Version="11.0.0" />
-    <PackageReference Include="System.Numerics.Tensors" Version="11.0.0" />
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.0" />
+    <PackageReference Include="Azure.Core" Version="1.65.1" />
+    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.Abstractions" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Extensions.FileProviders.Abstractions" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Primitives" Version="11.0.1" />
+    <PackageReference Include="Microsoft.IdentityModel.Abstractions" Version="8.25.0" />
+    <PackageReference Include="System.ClientModel" Version="1.18.0" />
+    <PackageReference Include="System.Memory.Data" Version="11.0.1" />
+    <PackageReference Include="System.Numerics.Tensors" Version="11.0.1" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
+    <!-- GHSA-jhxf-6qff-p2jg / GHSA-mr7c-36pq-2g89 (NU1903): System.Text.Json
+         11.0.0 hat eine DoS-Luecke bei crafted JSON/CBOR, gefixt in 11.0.1. -->
+    <PackageReference Include="System.Text.Json" Version="11.0.1" />
   </ItemGroup>
 </Project>

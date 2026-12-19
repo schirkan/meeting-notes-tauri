@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Security
+- The sidecar no longer ships a version of `System.Text.Json` with a known denial-of-service weakness. The package is pinned to 11.0.1, which fixes [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg) and [GHSA-mr7c-36pq-2g89](https://github.com/advisories/GHSA-mr7c-36pq-2g89). The audit of the sidecar and the validation project reports no vulnerable packages.
+
+### Changed
+- All dependencies were updated to the current stable versions: the npm packages (TypeScript 7.1.2, Vite 8.4.4, Tauri CLI 2.13.1, Playwright 1.66.1, Biome 2.6.11), the Rust crates (Tauri 2.13.1) and the .NET packages (NAudio 3.4.0, Speech SDK 1.53.2). The behaviour of the application does not change.
+- The test for the HTTPS diagnosis uses the current rustls API; `ServerConfig::builder()` is deprecated since rustls 0.23.49 and is replaced by an explicit provider.
+
+### Notes
+- This change does not contain a release. The published portable build is still v0.4.1.
+
 ## v0.4.1 - 2026-12-14
 
 ### Added

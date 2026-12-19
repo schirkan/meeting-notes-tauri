@@ -674,6 +674,33 @@ neue englische Screenshots und Release 0.1.4 nach erfolgreicher Verifikation.
 
 **Entscheidung:** Lokale Aufnahme benoetigt keinen Speech-Provider und erhaelt getrennte WAV-Spuren mit gemeinsamem Zeitanker. Dateitranskription ist ein ausdruecklicher Auftrag mit eigenen Modelloptionen und optionalem Azure-Dateiendpunkt; ein Azure-Upload braucht Bestaetigung. Live-Konfiguration und bereits gespeicherte WAVs werden dadurch nicht ersetzt. Umsetzung und offene Abnahmen: [T-525](./specs/T-525-batch-transkription-und-lokale-aufnahme.md).
 
+## AD-025 - Sicherheits-Pins und Update-Politik fuer Abhaengigkeiten (19.12.2026)
+
+**Vorgabe von Martin:** Alle Abhaengigkeiten aktualisieren, pruefen und ohne
+neues Release committen.
+
+**Entscheidung:** Die Abhaengigkeiten werden auf die jeweils aktuelle stabile
+Version innerhalb der bestehenden Major-Version gehoben. Transitive
+.NET-Pakete bleiben explizit gepinnt, `System.Text.Json` wird wegen
+[GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg) und
+[GHSA-mr7c-36pq-2g89](https://github.com/advisories/GHSA-mr7c-36pq-2g89) auf
+11.0.1 festgeschrieben. NAudio 3.4.0 wird mitgenommen, weil die
+Sidecar-Validierung (802 Assertions) den Capture-Pfad abdeckt; eine
+Hardware-Abnahme bleibt davon unberuehrt.
+
+**MSRV:** Die CI prueft mit Rust 1.96.0. Die aktualisierten Lockfiles werden
+mit genau dieser Toolchain geprueft (`cargo check --locked`,
+`cargo clippy --all-targets -- -D warnings`, `cargo test`), damit die CI
+nicht eine andere Toolchain als das Projekt sieht. Lokal war die Toolchain
+1.96.0 unvollstaendig installiert und wurde neu installiert.
+
+**Verifiziert am 19.12.2026:** `npm run typecheck`, `npm run lint`,
+160 Node-Tests, `npm run check:specs`, `dotnet format --verify-no-changes`,
+Sidecar-Build ohne Warnungen, 802 Sidecar-Assertions, `cargo check`,
+`cargo clippy`, `cargo test` (96 Tests) und `cargo check` fuer den
+STT-Worker - jeweils mit Rust 1.96.0. `dotnet list package --vulnerable`
+meldet keine anfaelligen Pakete. Kein Release, kein Tag.
+
 ## Historische Entscheidungsfragen
 
 | # | Frage | Status |
