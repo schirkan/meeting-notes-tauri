@@ -8,8 +8,10 @@
 ### Changed
 - All dependencies were updated to the current stable versions: the npm packages (TypeScript 7.1.2, Vite 8.4.4, Tauri CLI 2.13.1, Playwright 1.66.1, Biome 2.6.11), the Rust crates (Tauri 2.13.1) and the .NET packages (NAudio 3.4.0, Speech SDK 1.53.2). The behaviour of the application does not change.
 - The test for the HTTPS diagnosis uses the current rustls API; `ServerConfig::builder()` is deprecated since rustls 0.23.49 and is replaced by an explicit provider.
+- The audio conversion in the speech-to-text worker uses `chunks` instead of `chunks_exact`, because the linter of Rust 1.100 flags the latter.
 
 ### Notes
+- The continuous integration now uses Rust 1.100.1 (stable) instead of 1.96.0, so the checks run on the same compiler as the local development.
 - This change does not contain a release. The published portable build is still v0.4.1.
 
 ## v0.4.1 - 2026-12-14

@@ -5,8 +5,9 @@ description = "Meeting Notes (Windows desktop app for meeting transcripts)"
 authors = ["Martin Pietschmann"]
 license = "MIT"
 edition = "2021"
-# tauri 2.12.x verlangt Rust >= 1.90 (MSRV).
-rust-version = "1.90"
+# tauri-plugin-dialog 2.9.0 verlangt Rust >= 1.94 (MSRV); die CI pinnt
+# Rust 1.100.1 (stable).
+rust-version = "1.94"
 
 [lib]
 name = "meeting_notes_lib"

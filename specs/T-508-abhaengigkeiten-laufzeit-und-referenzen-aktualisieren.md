@@ -130,14 +130,24 @@ gehoeben, geprueft und ohne neues Release committed (Entscheidung und Beleg in
   --vulnerable --include-transitive` meldet danach keine anfaelligen Pakete.
 - **Code-Anpassung:** rustls 0.23.49 hat `ServerConfig::builder()`
   deprecated; der HTTPS-Regressions-test in `src-tauri/src/connectivity.rs`
-  setzt Provider und Protokollversionen jetzt explizit.
+  setzt Provider und Protokollversionen jetzt explizit. Der Clippy von Rust 1.100 warnt bei `chunks_exact` (clippy::chunks_exact_to_as_chunks); `stt-worker/src/audio.rs` nutzt deshalb `chunks` (die Laenge ist dort bereits auf gerade geprueft).
 
 **Verifiziert (19.12.2026):** Typecheck, Biome-Lint, 160 Node-Tests,
 Spec-Konsistenz, `dotnet format --verify-no-changes`, Sidecar-Build mit
 0 Warnungen, 802 Sidecar-Assertions (MediaFoundation-Stichprobe SKIPPED),
 `cargo check`, `cargo clippy --all-targets -- -D warnings` und `cargo test`
-(96 Tests) fuer `src-tauri` sowie `cargo check` fuer den STT-Worker - jeweils
-mit der CI-Toolchain **Rust 1.96.0**. Kein Release, kein Tag.
+(96 Tests) fuer `src-tauri` sowie `cargo check`, Clippy, Tests und
+Release-Build fuer den STT-Worker. Kein Release, kein Tag.
+
+**Nachtrag Toolchain (19.12.2026):** Der CI-Pin fuer Rust wurde von 1.96.0
+auf **1.100.1** (stable) angehoben - `ci.yml` (Rust-Job und STT-Worker-Job)
+und `release.yml`. Die deklarierte MSRV in `src-tauri/Cargo.toml` folgt der
+hoechsten Abhaengigkeit: `tauri-plugin-dialog` 2.9.0 verlangt Rust 1.94,
+damit `rust-version = "1.94"`. Der STT-Worker bleibt bei 1.90. Alle
+Rust-Pruefungen wurden mit 1.96.0 und mit 1.100.1 ausgefuehrt; die CI-Jobs
+(`cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`,
+`cargo test --locked`, Release-Build des STT-Workers) sind lokal mit 1.100.1
+nachgefahren.
 
 ## Offene Punkte
 - **Zielsystem braucht jetzt .NET 10 Runtime** (win-x64) statt .NET 8. Das ist

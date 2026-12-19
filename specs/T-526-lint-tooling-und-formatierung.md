@@ -53,9 +53,10 @@ Verhaltensaenderung geaendert. Das ist bewusst entschieden und in `biome.json`
   Trailing Whitespace. Keine StyleCop-Regeln, kein `TreatWarningsAsErrors` - der
   Build soll warnungsfrei bleiben, ohne dass eine Stilfrage den Build stoppt.
 - **Feste Rust-Version in der CI**: Clippy fuehrt neue Regeln mit jedem Release
-  ein. CI und Release-Workflow nutzen deshalb Rust 1.96.0 - die Version, mit der
-  der Code lokal getestet ist. Ein Update der lokalen Toolchain gehoert mit dem
-  Pin in `.github/workflows/` nachgezogen zu werden.
+  ein. CI und Release-Workflow nutzen deshalb Rust 1.100.1 (stable, seit
+  19.12.2026) - die Version, mit der der Code lokal getestet ist. Ein Update der
+  lokalen Toolchain gehoert mit dem Pin in `.github/workflows/` nachgezogen zu
+  werden.
 - **Der Rust-Job braucht das .NET SDK**: `build.rs` publiziert den Sidecar vor
   jedem Rust-Build - also auch vor `cargo test`. Der Job richtet deshalb dieselbe
   Toolchain ein wie der Release-Workflow.

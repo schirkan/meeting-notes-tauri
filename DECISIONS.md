@@ -688,17 +688,25 @@ Version innerhalb der bestehenden Major-Version gehoben. Transitive
 Sidecar-Validierung (802 Assertions) den Capture-Pfad abdeckt; eine
 Hardware-Abnahme bleibt davon unberuehrt.
 
-**MSRV:** Die CI prueft mit Rust 1.96.0. Die aktualisierten Lockfiles werden
-mit genau dieser Toolchain geprueft (`cargo check --locked`,
+**MSRV und CI-Pin:** Die CI prueft mit Rust **1.100.1** (stable); der Pin in
+`.github/workflows/ci.yml` (zwei Jobs) und `release.yml` ist entsprechend
+von 1.96.0 auf 1.100.1 angehoben. Die deklarierte MSRV in
+`src-tauri/Cargo.toml` folgt der hoechsten MSRV der Abhaengigkeiten:
+`tauri-plugin-dialog` 2.9.0 verlangt Rust 1.94, damit steht dort jetzt
+`rust-version = "1.94"`. Der STT-Worker bleibt bei 1.90 (hoechste
+Abhaengigkeit: transcribe-cpp 1.82). Die aktualisierten Lockfiles werden mit
+genau der CI-Toolchain geprueft (`cargo check --locked`,
 `cargo clippy --all-targets -- -D warnings`, `cargo test`), damit die CI
-nicht eine andere Toolchain als das Projekt sieht. Lokal war die Toolchain
-1.96.0 unvollstaendig installiert und wurde neu installiert.
+nicht eine andere Toolchain als das Projekt sieht. Die Toolchain 1.96.0 war
+lokal unvollstaendig installiert (kein Manifest, rustfmt und clippy fehlten)
+und wurde neu installiert.
 
 **Verifiziert am 19.12.2026:** `npm run typecheck`, `npm run lint`,
 160 Node-Tests, `npm run check:specs`, `dotnet format --verify-no-changes`,
 Sidecar-Build ohne Warnungen, 802 Sidecar-Assertions, `cargo check`,
 `cargo clippy`, `cargo test` (96 Tests) und `cargo check` fuer den
-STT-Worker - jeweils mit Rust 1.96.0. `dotnet list package --vulnerable`
+STT-Worker - jeweils mit Rust 1.96.0 und anschliessend mit der neuen
+CI-Toolchain 1.100.1 wiederholt. `dotnet list package --vulnerable`
 meldet keine anfaelligen Pakete. Kein Release, kein Tag.
 
 ## Historische Entscheidungsfragen

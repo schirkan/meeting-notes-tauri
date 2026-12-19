@@ -20,8 +20,11 @@ pub fn pcm16_base64_to_f32(encoded: &str) -> Result<Vec<f32>> {
             bytes.len()
         );
     }
+    // `chunks` statt `chunks_exact`: der Clippy von Rust 1.100 warnt bei
+    // `chunks_exact` (clippy::chunks_exact_to_as_chunks). Die Laenge ist oben
+    // geprueft, also liefert `chunks` genau halb so viele Paare.
     Ok(bytes
-        .chunks_exact(2)
+        .chunks(2)
         .map(|pair| f32::from(i16::from_le_bytes([pair[0], pair[1]])) / 32_768.0)
         .collect())
 }

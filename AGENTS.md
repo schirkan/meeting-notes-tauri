@@ -172,9 +172,11 @@ Kein automatischer Reconnect mit neuer Azure-Sitzung. Siehe [T-201](./specs/T-20
 | Spec-Uebersicht / Konsistenz | `npm run docs:specs` / `npm run check:specs` |
 | Gesamtpruefung inkl. Release und Portable | `npm run verify -- --full` |
 
-Die CI und der Release-Workflow nutzen Rust 1.96.0. Nach einem Update der lokalen
-Toolchain den Pin in `.github/workflows/` mitziehen, sonst prueft die CI eine
-andere Version als die lokale.
+Die CI und der Release-Workflow nutzen Rust 1.100.1 (stable). Nach einem Update
+der lokalen Toolchain den Pin in `.github/workflows/` mitziehen, sonst prueft die
+CI eine andere Version als die lokale. Die MSRV des Projekts steht in
+`src-tauri/Cargo.toml` (`rust-version`) und folgt der hoechsten
+MSRV-Abhaengigkeit.
 
 `cargo build --release` ist nur ein Compile-Check: der Auslieferungsweg muss
 `npm run tauri -- build --no-bundle` verwenden, damit Renderer-Assets eingebettet
